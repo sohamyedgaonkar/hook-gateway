@@ -1,0 +1,26 @@
+{
+  "name": "@hook/gateway",
+  "version": "1.0.0",
+  "description": "Hook Cloud LLM Streaming Proxy & OAuth Gateway",
+  "type": "module",
+  "main": "src/index.ts",
+  "scripts": {
+    "build": "tsc",
+    "start": "node dist/index.js",
+    "dev": "npm run build && HOOK_TEST_MODE=1 HOOK_MOCK_UPSTREAM=true node dist/index.js",
+    "test": "npm run build && HOOK_TEST_MODE=1 HOOK_MOCK_UPSTREAM=true node --experimental-strip-types --test test/*.test.ts"
+  },
+  "dependencies": {
+    "@hono/node-server": "^2.1.6",
+    "cron-parser": "^5.10.4",
+    "hono": "^4.6.14",
+    "pg": "^8.13.1",
+    "ws": "^8.23.0"
+  },
+  "devDependencies": {
+    "@types/node": "^20.17.10",
+    "@types/pg": "^8.11.10",
+    "@types/ws": "^8.18.2",
+    "typescript": "^5.7.2"
+  }
+}
