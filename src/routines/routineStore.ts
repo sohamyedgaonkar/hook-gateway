@@ -1,5 +1,5 @@
 import type pg from "pg";
-import { postgresPoolForEnv } from "../db.js";
+import { GatewayDb } from "../db.js";
 
 export interface Routine {
   id: string;
@@ -148,7 +148,8 @@ export class PgRoutineStore implements RoutineStore {
 }
 
 export function createDefaultRoutineStore(env: NodeJS.ProcessEnv = process.env): RoutineStore {
-  const pool = postgresPoolForEnv(env);
+  const usePostgres = env.NODE_ENV === "production" || Boolean(env.HOOK_DB_HOST);
+  const pool = usePostgres ? GatewayDb.shared.pgPool : null;
   return pool ? new PgRoutineStore(pool) : new MemoryRoutineStore();
 }
 
