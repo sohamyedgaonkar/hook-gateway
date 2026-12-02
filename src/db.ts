@@ -5,7 +5,7 @@
 
 import crypto from "node:crypto";
 import pg from "pg";
-import { config, isPostgresConfigured } from "./config.js";
+import { config } from "./config.js";
 
 const { Pool } = pg;
 
@@ -42,30 +42,6 @@ async function ensureOwnedJob(pool: pg.Pool, jobId: string, userId: string, titl
   if (owner.rows[0]?.user_id !== userId) throw new JobOwnershipError();
 }
 
-/** Builds pg Pool options from DATABASE_URL when set, otherwise discrete HOOK_DB_* config fields. */
-export function buildPgPoolConfig(dbConfig: typeof config.db = config.db): pg.PoolConfig {
-  const limits = {
-    max: 20,
-    idleTimeoutMillis: 30000,
-    connectionTimeoutMillis: 3000,
-  };
-  return dbConfig.connectionString
-    ? { connectionString: dbConfig.connectionString, ...limits }
-    : {
-        host: dbConfig.host,
-        port: dbConfig.port,
-        user: dbConfig.user,
-        password: dbConfig.password,
-        database: dbConfig.database,
-        ...limits,
-      };
-}
-
-/** Returns the shared pg Pool when Postgres is configured for the given environment, otherwise null. */
-export function postgresPoolForEnv(env: NodeJS.ProcessEnv = process.env): pg.Pool | null {
-  return isPostgresConfigured(env) ? GatewayDb.shared.pgPool : null;
-}
-
 export class GatewayDb {
   private static instance: GatewayDb;
   private pool: pg.Pool | null = null;
@@ -73,7 +49,16 @@ export class GatewayDb {
 
   private constructor() {
     try {
-      this.pool = new Pool(buildPgPoolConfig(config.db));
+      this.pool = new Pool({
+        host: config.db.host,
+        port: config.db.port,
+        user: config.db.user,
+        password: config.db.password,
+        database: config.db.database,
+        max: 20,
+        idleTimeoutMillis: 30000,
+        connectionTimeoutMillis: 3000,
+      });
 
       this.pool.on("error", (err) => {
         console.error("[GatewayDb] Unexpected PostgreSQL client error:", err.message);
