@@ -1,4 +1,4 @@
-import { postgresPoolForEnv } from "../db.js";
+import { GatewayDb } from "../db.js";
 import { PgAgentRunStore } from "./pgAgentRunStore.js";
 
 export type AgentRunStatus = "running" | "completed" | "failed" | "cancelled";
@@ -79,7 +79,8 @@ export class MemoryAgentRunStore implements AgentRunStore {
 }
 
 export function createDefaultAgentRunStore(env: NodeJS.ProcessEnv = process.env): AgentRunStore {
-  const pool = postgresPoolForEnv(env);
+  const usePostgres = env.NODE_ENV === "production" || Boolean(env.HOOK_DB_HOST);
+  const pool = usePostgres ? GatewayDb.shared.pgPool : null;
   return pool ? new PgAgentRunStore(pool) : new MemoryAgentRunStore();
 }
 
