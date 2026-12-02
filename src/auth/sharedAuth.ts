@@ -1,5 +1,5 @@
 import { config } from "../config.js";
-import { postgresPoolForEnv } from "../db.js";
+import { GatewayDb } from "../db.js";
 import { sharedLeaseService } from "../agent/leaseService.js";
 import { bindTierSource } from "../billing/tiers.js";
 import { cancelStripeSubscription } from "../billing/stripe.js";
@@ -18,7 +18,8 @@ import type { AuthStore } from "./types.js";
 
 /** Postgres when a database host is configured or in production; in-memory otherwise (tests, local dev). */
 export function createDefaultAuthStore(env: NodeJS.ProcessEnv = process.env): AuthStore {
-  const pool = postgresPoolForEnv(env);
+  const usePostgres = env.NODE_ENV === "production" || Boolean(env.HOOK_DB_HOST);
+  const pool = usePostgres ? GatewayDb.shared.pgPool : null;
   return pool ? new PgAuthStore(pool) : new MemoryAuthStore();
 }
 
