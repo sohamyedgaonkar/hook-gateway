@@ -6,11 +6,6 @@
 export const DEV_JWT_SECRET = "hook_jwt_secret_development_key_32bytes";
 export const DEV_DB_PASSWORD = "hook_secret_password_change_in_prod";
 
-/** True when Postgres persistence should be used instead of in-memory stores. */
-export function isPostgresConfigured(env: NodeJS.ProcessEnv = process.env): boolean {
-  return env.NODE_ENV === "production" || Boolean(env.HOOK_DB_HOST || env.DATABASE_URL);
-}
-
 /** Throws when NODE_ENV=production and secrets are missing or still the development defaults. */
 export function assertProductionConfig(env: NodeJS.ProcessEnv = process.env): void {
   if (env.NODE_ENV !== "production") return;
@@ -25,10 +20,9 @@ export function assertProductionConfig(env: NodeJS.ProcessEnv = process.env): vo
   if (!env.HOOK_PUBLIC_URL?.startsWith("https://")) {
     problems.push("HOOK_PUBLIC_URL must be the public https:// base URL (used for the Google redirect)");
   }
-  const hasDatabaseUrl = Boolean(env.DATABASE_URL?.trim());
   const password = env.HOOK_DB_PASSWORD;
-  if (!hasDatabaseUrl && (!password || password === DEV_DB_PASSWORD)) {
-    problems.push("DATABASE_URL or a non-default HOOK_DB_PASSWORD must be set");
+  if (!password || password === DEV_DB_PASSWORD) {
+    problems.push("HOOK_DB_PASSWORD must be set to a non-default value");
   }
   if (env.HOOK_MOCK_UPSTREAM === "true") {
     problems.push("HOOK_MOCK_UPSTREAM must not be enabled in production");
@@ -49,7 +43,6 @@ export const config = {
   host: process.env.HOOK_GATEWAY_HOST || "0.0.0.0",
 
   db: {
-    connectionString: process.env.DATABASE_URL || "",
     host: process.env.HOOK_DB_HOST || "127.0.0.1",
     port: Number.parseInt(process.env.HOOK_DB_PORT || "5433", 10), // Docker default mapped to 5433
     user: process.env.HOOK_DB_USER || "hook_admin",
