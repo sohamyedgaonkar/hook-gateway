@@ -1,4 +1,4 @@
-import { postgresPoolForEnv } from "../db.js";
+import { GatewayDb } from "../db.js";
 import { windowResetsAt } from "../agent/leaseStore.js";
 import { buildPaywall, dictationsCapFor, messagesCapFor, realtimeSessionsCapFor, type PaywallPayload, type Tier } from "../billing/plans.js";
 import { tierSource } from "../billing/tiers.js";
@@ -95,7 +95,8 @@ export class UsageService {
 
 /** Postgres when a database host is configured or in production; in-memory otherwise (tests, local dev). */
 export function createDefaultUsageStore(env: NodeJS.ProcessEnv = process.env): UsageStore {
-  const pool = postgresPoolForEnv(env);
+  const usePostgres = env.NODE_ENV === "production" || Boolean(env.HOOK_DB_HOST);
+  const pool = usePostgres ? GatewayDb.shared.pgPool : null;
   return pool ? new PgUsageStore(pool) : new MemoryUsageStore();
 }
 
