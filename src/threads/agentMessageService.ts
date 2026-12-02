@@ -1,4 +1,4 @@
-import { postgresPoolForEnv } from "../db.js";
+import { GatewayDb } from "../db.js";
 import { MemoryAgentMessageStore, type AgentMessage, type AgentMessageInput, type AgentMessagePage, type AgentMessageStore, type ListOptions } from "./agentMessageStore.js";
 import { PgAgentMessageStore } from "./pgAgentMessageStore.js";
 
@@ -39,7 +39,8 @@ export class AgentMessageService {
 }
 
 export function createDefaultAgentMessageStore(env: NodeJS.ProcessEnv = process.env): AgentMessageStore {
-  const pool = postgresPoolForEnv(env);
+  const usePostgres = env.NODE_ENV === "production" || Boolean(env.HOOK_DB_HOST);
+  const pool = usePostgres ? GatewayDb.shared.pgPool : null;
   return pool ? new PgAgentMessageStore(pool) : new MemoryAgentMessageStore();
 }
 
