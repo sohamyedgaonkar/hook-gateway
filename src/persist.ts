@@ -1,8 +1,9 @@
-import { postgresPoolForEnv } from "./db.js";
+import { GatewayDb } from "./db.js";
 
 // Write-behind mirror for stores that serve from memory. Reads stay synchronous; writes are queued to Postgres
 // when it is configured, and everything is reloaded once at startup.
-const pool = () => postgresPoolForEnv();
+const enabled = () => process.env.NODE_ENV === "production" || Boolean(process.env.HOOK_DB_HOST);
+const pool = () => (enabled() ? GatewayDb.shared.pgPool : null);
 
 let ready: Promise<void> | null = null;
 function ensure(): Promise<void> {
