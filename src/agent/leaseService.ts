@@ -9,7 +9,7 @@ import { tierSource } from "../billing/tiers.js";
 import { sharedUsageStore } from "../usage/usageService.js";
 import type { UsageStore } from "../usage/usageStore.js";
 import { calculateTurnCostUsd } from "../pricing/modelPricing.js";
-import { postgresPoolForEnv } from "../db.js";
+import { GatewayDb } from "../db.js";
 import {
   MemoryLeaseStore,
   windowResetsAt,
@@ -230,7 +230,8 @@ export class LeaseService {
 
 /** Postgres when a database host is configured or in production; in-memory otherwise (tests, local dev). */
 export function createDefaultLeaseStore(env: NodeJS.ProcessEnv = process.env): LeaseStore {
-  const pool = postgresPoolForEnv(env);
+  const usePostgres = env.NODE_ENV === "production" || Boolean(env.HOOK_DB_HOST);
+  const pool = usePostgres ? GatewayDb.shared.pgPool : null;
   return pool ? new PgLeaseStore(pool) : new MemoryLeaseStore();
 }
 
