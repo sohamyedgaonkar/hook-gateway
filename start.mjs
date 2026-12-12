@@ -1,3 +1,4 @@
+// Deployinn provides one DATABASE_URL; the gateway reads HOOK_DB_*. Translate, then start the server.
 import { spawn } from "node:child_process";
 
 const url = process.env.DATABASE_URL;
