@@ -13,6 +13,7 @@ import { devLog } from "../middleware/devLog.js";
 export interface AdapterIo {
   toUpstream: (frame: string) => void;
   toClient: (frame: string) => void;
+  canSendGuideFrame: () => boolean;
 }
 
 export interface UpstreamConnection {
@@ -86,8 +87,13 @@ export function relay(client: WebSocket, opts: RelayOptions): void {
     if (n > opts.maxMessageBytes) return finish(CLOSE_TOO_BIG, "message too large");
     clientBytes += n;
     if (adapter) adapter.fromClient(data.toString());
-    else if (upstreamAdapterPending) pendingClient.push(data.toString());
-    else sendUp(data, binary);
+    else {
+      // Private display messages never enter a pre-connect queue or a raw provider socket.
+      const text = data.toString();
+      try { if (JSON.parse(text)?.type?.startsWith("guide.display.")) return; } catch { /* raw pipe */ }
+      if (upstreamAdapterPending) pendingClient.push(text);
+      else sendUp(data, binary);
+    }
   });
   let upstreamAdapterPending = true;
   const pendingClient: string[] = [];
@@ -107,6 +113,7 @@ export function relay(client: WebSocket, opts: RelayOptions): void {
       const up = upstream;
       if (!raw && conn.adapter) {
         adapter = conn.adapter({
+          canSendGuideFrame: () => !finished && up.readyState === WebSocket.OPEN && up.bufferedAmount === 0,
           toUpstream: (frame) => sendUp(frame, false),
           toClient: (frame) => {
             if (client.readyState === WebSocket.OPEN) client.send(frame);
@@ -126,13 +133,11 @@ export function relay(client: WebSocket, opts: RelayOptions): void {
       up.on("message", (data, binary) => {
         upstreamBytes += size(data);
         upstreamFrames++;
-        if (upstreamFrames <= 5 || (!binary && /error|"code"/i.test(data.toString().slice(0, 300)))) {
-          devLog("realtime", `upstream frame #${upstreamFrames}`, data.toString().slice(0, 200));
-        }
+        if (upstreamFrames <= 5) devLog("realtime", `upstream frame #${upstreamFrames}: ${size(data)} bytes`);
         if (adapter) adapter.fromUpstream(data.toString());
         else if (client.readyState === WebSocket.OPEN) client.send(data, { binary });
       });
-      up.on("close", (code, reason) => finish(1000, `upstream closed (${code} ${reason.toString().slice(0, 120)})`));
+      up.on("close", (code) => finish(1000, `upstream closed (${code})`));
       up.on("error", (err) => {
         console.warn("[Realtime] upstream error:", redactSecrets(String(err?.message ?? err)));
         finish(CLOSE_UPSTREAM, "upstream error");
