@@ -21,6 +21,7 @@ export const LIVE_AUDIO_MIME = "audio/pcm;rate=24000";
 export interface AdapterIo {
   toUpstream: (frame: string) => void;
   toClient: (frame: string) => void;
+  canSendGuideFrame?: () => boolean;
 }
 
 export interface FrameAdapter {
@@ -101,7 +102,10 @@ export const GUIDE_STEP_TOOL = {
   name: "guide_step",
   description:
     "Point at ONE control the user should click or hover over next. The call confirms placement, not the user's action. Speak this step and end your turn. Hook watches the pointer and sends a fresh screen and the walkthrough goal after the user acts or the marked screen changes. On that follow-up, point at the next visible control or call stop_guide when the requested result is visible. Never combine several clicks into one step.",
-  parameters: { type: "OBJECT", properties: GUIDE_STEP_PROPERTIES },
+  parameters: { type: "OBJECT", properties: {
+    ...GUIDE_STEP_PROPERTIES,
+    interactive_walkthrough: { type: "BOOLEAN", description: "Set true only when the user explicitly requests live multi-step coaching as they perform the steps. Do not set for lists, how-to questions, or one-off pointing." },
+  } },
 };
 
 /** Keeps the guide the agent just showed so the user can replay it later by name. */
@@ -126,6 +130,13 @@ export const STOP_GUIDE_TOOL = {
 };
 
 const DEFAULT_INSTRUCTIONS = "You are Hook, a concise, friendly voice assistant. Keep spoken answers short.";
+const GUIDE_DISPLAY_INSTRUCTION = "A release snapshot or look_at_screen attachment shows one foreground window only. Changed video frames shared during an interactive walkthrough show the entire selected display, not just that window or other displays. A guide step itself does not mean sharing was approved or a frame was received. Use only visible evidence in the latest applicable frame.";
+const isUUID = (id: unknown): id is string => typeof id === "string" && /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i.test(id);
+function boundedJPEG(value: unknown): value is string {
+  if (typeof value !== "string" || value.length > 4 * Math.ceil(256 * 1024 / 3) || !value.startsWith("/9j/")) return false;
+  const bytes = Buffer.from(value, "base64");
+  return bytes.length <= 256 * 1024 && bytes.at(-2) === 255 && bytes.at(-1) === 217 && bytes.toString("base64") === value;
+}
 
 function parse(text: string): any | null {
   try {
@@ -147,6 +158,10 @@ export function createGeminiLiveAdapter(io: AdapterIo, settings: LiveSettings): 
   let spokenTurn = false;
   let recording = false;
   let previousSnapshot: { id: string; jpeg: string } | undefined;
+  const guideCapable = settings.model === "gemini-3.8-live";
+  let mayReserve = false;
+  let guideID: string | undefined;
+  let lastGuideFrame = -Infinity;
 
   const send = (obj: unknown) => io.toUpstream(JSON.stringify(obj));
   const emit = (obj: unknown) => io.toClient(JSON.stringify(obj));
@@ -163,7 +178,7 @@ export function createGeminiLiveAdapter(io: AdapterIo, settings: LiveSettings): 
           responseModalities: ["AUDIO"],
           speechConfig: { voiceConfig: { prebuiltVoiceConfig: { voiceName: voice } } },
         },
-        systemInstruction: { parts: [{ text: instructions }] },
+        systemInstruction: { parts: [{ text: instructions }, ...(guideCapable ? [{ text: GUIDE_DISPLAY_INSTRUCTION }] : [])] },
         inputAudioTranscription: {},
         outputAudioTranscription: {},
         // googleSearch is Google's own grounding tool: it runs inside the session, so web questions need no round trip through us.
@@ -174,6 +189,26 @@ export function createGeminiLiveAdapter(io: AdapterIo, settings: LiveSettings): 
 
   const forward = (obj: any) => {
     switch (obj?.type) {
+      case "guide.display.begin":
+        if (!isUUID(obj.id)) break;
+        if (!guideCapable || !mayReserve || guideID) {
+          emit({ type: "guide.display.unavailable", id: obj.id });
+          break;
+        }
+        mayReserve = false;
+        guideID = obj.id;
+        emit({ type: "guide.display.reserved", id: guideID });
+        break;
+      case "guide.display.end":
+        if (guideID && obj.id === guideID) { guideID = undefined; mayReserve = false; }
+        break;
+      case "guide.display.frame": {
+        const now = performance.now();
+        if (!guideID || obj.id !== guideID || now - lastGuideFrame < 1000 || io.canSendGuideFrame?.() === false || !boundedJPEG(obj.jpeg)) break;
+        lastGuideFrame = now;
+        send({ realtimeInput: { video: { mimeType: "image/jpeg", data: obj.jpeg } } });
+        break;
+      }
       case "input_audio_buffer.append":
         if (typeof obj.audio === "string") {
           recording = true;
@@ -198,9 +233,7 @@ export function createGeminiLiveAdapter(io: AdapterIo, settings: LiveSettings): 
           }
           jpeg = previousSnapshot.jpeg;
         } else {
-          if (!id || typeof obj.jpeg !== "string" || obj.jpeg.length > 4 * Math.ceil(256 * 1024 / 3) || !obj.jpeg.startsWith("/9j/")) break;
-          const bytes = Buffer.from(obj.jpeg, "base64");
-          if (bytes.length > 256 * 1024 || bytes.at(-2) !== 255 || bytes.at(-1) !== 217 || bytes.toString("base64") !== obj.jpeg) break;
+          if (!id || !boundedJPEG(obj.jpeg)) break;
           jpeg = obj.jpeg;
           previousSnapshot = { id, jpeg };
         }
@@ -218,11 +251,7 @@ export function createGeminiLiveAdapter(io: AdapterIo, settings: LiveSettings): 
           let parts;
           if (imageCall === id) {
             imageCall = undefined;
-            if (typeof jpeg === "string" && jpeg.length <= 4 * Math.ceil(256 * 1024 / 3) && jpeg.startsWith("/9j/")) {
-              const bytes = Buffer.from(jpeg, "base64");
-              if (bytes.length <= 256 * 1024 && bytes.toString("base64") === jpeg && bytes.at(-2) === 0xff && bytes.at(-1) === 0xd9)
-                parts = [{ inlineData: { mimeType: "image/jpeg", data: jpeg } }];
-            }
+            if (boundedJPEG(jpeg)) parts = [{ inlineData: { mimeType: "image/jpeg", data: jpeg } }];
           }
           const visualEvidence = name === LOOK_AT_SCREEN_TOOL.name
             ? (parts ? "foreground_window_image" : "text_only")
@@ -257,6 +286,7 @@ export function createGeminiLiveAdapter(io: AdapterIo, settings: LiveSettings): 
     fromClient(text) {
       const obj = parse(text);
       if (!obj) return;
+      if (!ready && typeof obj.type === "string" && obj.type.startsWith("guide.display.")) return;
       if (!setupSent) sendSetup(obj.type === "session.update" ? obj.session : null);
       if (!ready) pending.push(text);
       else forward(obj);
@@ -267,11 +297,14 @@ export function createGeminiLiveAdapter(io: AdapterIo, settings: LiveSettings): 
       if (!msg) return;
       if (msg.setupComplete) {
         ready = true;
-        emit({ type: "session.created", ptt_snapshot: settings.model === "gemini-3.8-live" || undefined });
+        emit({ type: "session.created", ptt_snapshot: guideCapable || undefined, guide_display: guideCapable || undefined });
         for (const p of pending.splice(0)) forward(parse(p));
         return;
       }
       if (msg.error) {
+        if (guideID) emit({ type: "guide.display.unavailable", id: guideID });
+        guideID = undefined;
+        mayReserve = false;
         emit({ type: "error", error: { message: String(msg.error.message ?? "upstream error") } });
         return;
       }
@@ -279,9 +312,19 @@ export function createGeminiLiveAdapter(io: AdapterIo, settings: LiveSettings): 
         usage = { input_tokens: Number(msg.usageMetadata.promptTokenCount) || 0, output_tokens: Number(msg.usageMetadata.responseTokenCount) || 0 };
       }
       const sc = msg.serverContent;
+      if (recording && (sc?.interrupted || sc?.inputTranscription?.text?.trim())) {
+        mayReserve = false;
+        if (guideID) emit({ type: "guide.display.unavailable", id: guideID });
+        guideID = undefined;
+      }
       if (sc?.interrupted || msg.toolCallCancellation) { spokenTurn = false; imageCall = undefined; }
       if (sc?.inputTranscription?.text?.trim()) spokenTurn = true;
       for (const call of msg.toolCall?.functionCalls ?? []) {
+        if (call.name === GUIDE_STEP_TOOL.name) mayReserve = !guideID && call.args?.interactive_walkthrough === true;
+        if (call.name === STOP_GUIDE_TOOL.name) {
+          mayReserve = false;
+          guideID = undefined;
+        }
         toolNames.set(String(call.id), String(call.name));
         imageCall = spokenTurn && settings.model === "gemini-3.8-live" && call.name === LOOK_AT_SCREEN_TOOL.name && typeof call.id === "string" && call.id ? call.id : undefined;
         emit({ type: "response.function_call_arguments.done", call_id: call.id, name: call.name, arguments: JSON.stringify(call.args ?? {}), screen_image: imageCall ? "jpeg" : undefined });
