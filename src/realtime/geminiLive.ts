@@ -130,7 +130,15 @@ export const STOP_GUIDE_TOOL = {
 };
 
 const DEFAULT_INSTRUCTIONS = "You are Hook, a concise, friendly voice assistant. Keep spoken answers short.";
-const GUIDE_DISPLAY_INSTRUCTION = "A release snapshot or look_at_screen attachment shows one foreground window only. Changed video frames shared during an interactive walkthrough show the entire selected display, not just that window or other displays. A guide step itself does not mean sharing was approved or a frame was received. Use only visible evidence in the latest applicable frame.";
+const FOREGROUND_TASK_TOOL = {
+  name: "foreground_task",
+  description: "Manage only the current live walkthrough, never background jobs. Use the task_id returned by guide_step. For an interruption, classify its meaning in context: correct (value=new goal); pause for a side question, then resume after answering; replace for a different walkthrough (value=new goal). If ambiguous pause and ask. Complete only when the goal is satisfied: value must quote distinctive fresh visible evidence, or prefix user: followed by the user's explicit confirmation. Cancel and blocked are not success. After resume/correct, use the returned current screen to issue one verified guide_step. run_task starts or steers a separate background job; it does not replace the live walkthrough.",
+  parameters: { type: "OBJECT", properties: {
+    task_id: { type: "STRING" }, action: { type: "STRING", enum: ["correct", "pause", "resume", "replace", "complete", "cancel", "blocked", "job_status"], description: "Use job_status for a read-only list of recent background job IDs, names and states. This does not start or steer jobs." },
+    value: { type: "STRING", description: "New goal for correct/replace, evidence for complete, otherwise a short reason." },
+  }, required: ["task_id", "action", "value"] },
+};
+const GUIDE_DISPLAY_INSTRUCTION = "A release snapshot or look_at_screen attachment shows one foreground window only. Shared video frames show eligible windows on one selected display. A conversation or guide step does not mean sharing was approved or a frame received. Use only visible evidence in the latest applicable frame.";
 const isUUID = (id: unknown): id is string => typeof id === "string" && /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i.test(id);
 function boundedJPEG(value: unknown): value is string {
   if (typeof value !== "string" || value.length > 4 * Math.ceil(256 * 1024 / 3) || !value.startsWith("/9j/")) return false;
@@ -161,6 +169,7 @@ export function createGeminiLiveAdapter(io: AdapterIo, settings: LiveSettings): 
   const guideCapable = settings.model === "gemini-3.8-live";
   let mayReserve = false;
   let guideID: string | undefined;
+  let conversationDisplay = false;
   let lastGuideFrame = -Infinity;
 
   const send = (obj: unknown) => io.toUpstream(JSON.stringify(obj));
@@ -182,7 +191,13 @@ export function createGeminiLiveAdapter(io: AdapterIo, settings: LiveSettings): 
         inputAudioTranscription: {},
         outputAudioTranscription: {},
         // googleSearch is Google's own grounding tool: it runs inside the session, so web questions need no round trip through us.
-        tools: [{ functionDeclarations: [RUN_TASK_TOOL, SCHEDULE_DAILY_TASK_TOOL, LOOK_AT_SCREEN_TOOL, GUIDE_ON_SCREEN_TOOL, GUIDE_STEP_TOOL, STOP_GUIDE_TOOL, SAVE_GUIDE_TOOL, PLAY_GUIDE_TOOL] }, { googleSearch: {} }],
+        tools: [{ functionDeclarations: [RUN_TASK_TOOL, SCHEDULE_DAILY_TASK_TOOL, LOOK_AT_SCREEN_TOOL, GUIDE_ON_SCREEN_TOOL,
+          session?.foreground_tasks === true ? {
+            ...GUIDE_STEP_TOOL,
+            parameters: { ...GUIDE_STEP_TOOL.parameters, properties: { ...GUIDE_STEP_TOOL.parameters.properties,
+              expected_result: { type: "STRING", description: "Declare the distinctive visible final result implied by the goal before acting, not an intermediate control. Omit if the outcome requires user confirmation." },
+            } },
+          } : GUIDE_STEP_TOOL, STOP_GUIDE_TOOL, SAVE_GUIDE_TOOL, PLAY_GUIDE_TOOL, ...(session?.foreground_tasks === true ? [FOREGROUND_TASK_TOOL] : [])] }, { googleSearch: {} }],
       },
     });
   };
@@ -191,16 +206,17 @@ export function createGeminiLiveAdapter(io: AdapterIo, settings: LiveSettings): 
     switch (obj?.type) {
       case "guide.display.begin":
         if (!isUUID(obj.id)) break;
-        if (!guideCapable || !mayReserve || guideID) {
+        if (!guideCapable || (!mayReserve && obj.scope !== "conversation") || guideID) {
           emit({ type: "guide.display.unavailable", id: obj.id });
           break;
         }
         mayReserve = false;
         guideID = obj.id;
+        conversationDisplay = obj.scope === "conversation";
         emit({ type: "guide.display.reserved", id: guideID });
         break;
       case "guide.display.end":
-        if (guideID && obj.id === guideID) { guideID = undefined; mayReserve = false; }
+        if (guideID && obj.id === guideID) { guideID = undefined; mayReserve = false; conversationDisplay = false; }
         break;
       case "guide.display.frame": {
         const now = performance.now();
@@ -297,7 +313,7 @@ export function createGeminiLiveAdapter(io: AdapterIo, settings: LiveSettings): 
       if (!msg) return;
       if (msg.setupComplete) {
         ready = true;
-        emit({ type: "session.created", ptt_snapshot: guideCapable || undefined, guide_display: guideCapable || undefined });
+        emit({ type: "session.created", ptt_snapshot: guideCapable || undefined, guide_display: guideCapable || undefined, conversation_display: guideCapable || undefined });
         for (const p of pending.splice(0)) forward(parse(p));
         return;
       }
@@ -312,7 +328,7 @@ export function createGeminiLiveAdapter(io: AdapterIo, settings: LiveSettings): 
         usage = { input_tokens: Number(msg.usageMetadata.promptTokenCount) || 0, output_tokens: Number(msg.usageMetadata.responseTokenCount) || 0 };
       }
       const sc = msg.serverContent;
-      if (recording && (sc?.interrupted || sc?.inputTranscription?.text?.trim())) {
+      if (!conversationDisplay && recording && (sc?.interrupted || sc?.inputTranscription?.text?.trim())) {
         mayReserve = false;
         if (guideID) emit({ type: "guide.display.unavailable", id: guideID });
         guideID = undefined;
@@ -321,7 +337,7 @@ export function createGeminiLiveAdapter(io: AdapterIo, settings: LiveSettings): 
       if (sc?.inputTranscription?.text?.trim()) spokenTurn = true;
       for (const call of msg.toolCall?.functionCalls ?? []) {
         if (call.name === GUIDE_STEP_TOOL.name) mayReserve = !guideID && call.args?.interactive_walkthrough === true;
-        if (call.name === STOP_GUIDE_TOOL.name) {
+        if (!conversationDisplay && call.name === STOP_GUIDE_TOOL.name) {
           mayReserve = false;
           guideID = undefined;
         }
