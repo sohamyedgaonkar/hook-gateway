@@ -164,6 +164,7 @@ agentRouter.post("/notifications/read-all", async (c) => {
 });
 
 const MAX_ROUTINES = 50;
+const MAX_DAILY = 5;
 const bad = (c: import("hono").Context<GatewayEnv>, message: string) => c.json({ code: "invalid_request", message }, 400);
 const str = (v: unknown, max: number) => typeof v === "string" && v.trim().length > 0 && v.length <= max && !v.includes("\u0000");
 
@@ -193,9 +194,21 @@ function routineBody(body: Record<string, unknown>, partial: boolean): { error: 
   if (body.task !== undefined || !partial) { if (!str(body.task, 2000)) return { error: "task must be 1-2000 characters" }; v.task = (body.task as string).trim(); }
   if (tz !== undefined) { if (!str(tz, 64) || !isValidTimezone(tz as string)) return { error: "invalid timezone" }; v.timezone = tz as string; }
   if (body.enabled !== undefined) { if (typeof body.enabled !== "boolean") return { error: "enabled must be a boolean" }; v.enabled = body.enabled; }
-  if (body.cron !== undefined || !partial) {
+  if (body.trigger !== undefined) {
+    if (body.trigger !== "cron" && body.trigger !== "first_online_daily") return { error: "trigger must be cron or first_online_daily" };
+    v.trigger = body.trigger;
+  }
+  if (body.topic !== undefined && body.topic !== null) {
+    if (!str(body.topic, 40)) return { error: "topic must be 1-40 characters" };
+    v.topic = (body.topic as string).trim();
+  }
+  const daily = v.trigger === "first_online_daily";
+  if (daily && !partial && !v.topic) return { error: "topic is required for daily routines" };
+  if (body.cron !== undefined || (!partial && !daily)) {
     if (!str(body.cron, 100)) return { error: "cron is required" };
     v.cron = (body.cron as string).trim();
+  } else if (daily && !partial) {
+    v.cron = "0 0 * * *";
   }
   if (v.cron && !isValidCron(v.cron, v.timezone ?? "UTC")) return { error: "invalid cron expression or timezone" };
   return { value: v };
@@ -214,7 +227,8 @@ agentRouter.post("/cron", async (c) => {
   const userId = c.get("userId");
   if ((await sharedRoutineStore.count(userId)) >= MAX_ROUTINES) return c.json({ code: "routine_limit", message: `At most ${MAX_ROUTINES} routines.` }, 409);
   const v = r.value;
-  return c.json(await sharedRoutineStore.create(userId, { name: v.name!, cron: v.cron!, task: v.task!, timezone: v.timezone ?? "UTC", enabled: v.enabled ?? true }), 201);
+  if (v.trigger === "first_online_daily" && (await sharedRoutineStore.countDaily(userId)) >= MAX_DAILY) return c.json({ code: "daily_limit", message: `At most ${MAX_DAILY} daily tasks.` }, 409);
+  return c.json(await sharedRoutineStore.create(userId, { name: v.name!, cron: v.cron!, task: v.task!, timezone: v.timezone ?? "UTC", enabled: v.enabled ?? true, trigger: v.trigger ?? "cron", topic: v.topic ?? null }), 201);
 });
 
 agentRouter.patch("/cron/:id", async (c) => {

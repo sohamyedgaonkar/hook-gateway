@@ -38,15 +38,30 @@ export interface LiveSettings {
 /** Lets a voice conversation hand real work (files, web, apps) to the background agent. */
 export const RUN_TASK_TOOL = {
   name: "run_task",
-  description: "Start a background agent for a task that needs the user's computer, files or apps, or long multi-step research. Returns immediately; the result is announced later.",
-  parameters: { type: "OBJECT", properties: { task: { type: "STRING", description: "What the agent should do, in the user's words." } }, required: ["task"] },
+  description: "Start a background agent for a task that needs the user's computer, files or apps, or long multi-step research. Returns immediately; the result is announced later. To add to, change or build on an agent task from earlier (even one that has finished), set continue_from: the agent gets that earlier task and its result along with the new instruction. A task that is still running just receives the instruction.",
+  parameters: { type: "OBJECT", properties: { task: { type: "STRING", description: "What the agent should do, in the user's words." }, continue_from: { type: "STRING", description: "A few words naming the earlier agent task this continues, such as 'monalisa', or 'last' for the most recent. Leave out for a new, unrelated task." } }, required: ["task"] },
+};
+
+/** Lets the voice model set up a task that runs by itself once a day, after the user agreed to it. */
+export const SCHEDULE_DAILY_TASK_TOOL = {
+  name: "schedule_daily_task",
+  description:
+    "Set up a background task that runs by itself the first time the user is online each day and tells them the summary. Call this only after the user has said yes to your offer to set it up; never create one without their yes, never for a one-off question. The first run is tomorrow.",
+  parameters: {
+    type: "OBJECT",
+    properties: {
+      topic: { type: "STRING", description: "A short label of up to 40 characters, such as 'Tech news'." },
+      task: { type: "STRING", description: "What the daily agent should do each day, written as clear instructions, for example: Find today's most important tech news and summarise the main headlines." },
+    },
+    required: ["topic", "task"],
+  },
 };
 
 /** Lets the voice model look at the user's screen on demand; the client answers with a text description of the window. */
 export const LOOK_AT_SCREEN_TOOL = {
   name: "look_at_screen",
   description:
-    "Look at the user's screen right now. Returns the front app's window title and controls, plus all the text visible on the whole screen grouped by window from front to back, read on the user's Mac. Use it when the user says \"this\", \"here\" or \"that\", asks what is on their screen, or wants help with what they are looking at.",
+    "Read current controls and desktop text. For colors or other appearance questions, call this for a fresh look even if recent screen text is available. Only the optional attached image shows appearance, and only inside one foreground window. Base visual claims on what you can distinguish in that image, not OCR, control names, typical themes or a previous frame. If visualEvidence is text_only or the target isn't visible in the image, say you can't verify its appearance.",
   parameters: {
     type: "OBJECT",
     properties: {
@@ -54,6 +69,60 @@ export const LOOK_AT_SCREEN_TOOL = {
       include_text: { type: "BOOLEAN", description: "Read the text on the whole screen too. Defaults to true; set false for a quicker look at just the window's controls." },
     },
   },
+};
+
+const GUIDE_STEP_PROPERTIES = {
+  find: { type: "STRING", description: "The exact name of the spot as look_at_screen shows it: a control's label, or the name of a whole area such as a tool window or panel. Hook finds it among the app's real controls and the text on screen, so prefer this over coordinates. To mark an area use the area's own name, not text inside it." },
+  x: { type: "NUMBER", description: "Only if find is not possible: x of the spot's centre in screen points from the top-left of the main display." },
+  y: { type: "NUMBER", description: "Only if find is not possible: y of the spot's centre in screen points from the top-left of the main display." },
+  width: { type: "NUMBER", description: "Optional width of the spot in points." },
+  height: { type: "NUMBER", description: "Optional height of the spot in points." },
+  label: { type: "STRING", description: "A short label shown next to the spot, 1 to 5 words." },
+  mark: { type: "STRING", description: "How to mark it: circle (default), underline, box, arrow or none." },
+  say: { type: "STRING", description: "One short sentence for this step, for example: This is the Terminal button, click it to open the terminal. Hook shows it as a caption, and you say it aloud as the cursor reaches the step." },
+  action: { type: "STRING", description: "click (default) when the user should click it, or hover when they should rest the pointer on it to reveal something. Used by guide_step." },
+  screen: { type: "NUMBER", description: "Which display the x and y are on, 1 for the main display (default), 2 for the next. Not needed with find." },
+};
+
+/** Shows the user around the screen: the cursor visits each spot, draws on it and labels it while the model narrates. */
+export const GUIDE_ON_SCREEN_TOOL = {
+  name: "guide_on_screen",
+  description:
+    "Show the user around their screen. Hook's cursor flies to each step in order, draws a circle, underline, box or arrow on it and shows a short label, about 4 seconds per step. Say one short sentence aloud before calling it. Returns immediately with the steps; then say each step's `say` sentence aloud in order as the cursor reaches it. Use for explaining what parts of an app or screen are. Up to 8 steps.",
+  parameters: {
+    type: "OBJECT",
+    properties: { steps: { type: "ARRAY", description: "Ordered steps to visit.", items: { type: "OBJECT", properties: GUIDE_STEP_PROPERTIES } } },
+    required: ["steps"],
+  },
+};
+
+/** Placement returns immediately; the daemon monitors the action across voice turns. */
+export const GUIDE_STEP_TOOL = {
+  name: "guide_step",
+  description:
+    "Point at ONE control the user should click or hover over next. The call confirms placement, not the user's action. Speak this step and end your turn. Hook watches the pointer and sends a fresh screen and the walkthrough goal after the user acts or the marked screen changes. On that follow-up, point at the next visible control or call stop_guide when the requested result is visible. Never combine several clicks into one step.",
+  parameters: { type: "OBJECT", properties: GUIDE_STEP_PROPERTIES },
+};
+
+/** Keeps the guide the agent just showed so the user can replay it later by name. */
+export const SAVE_GUIDE_TOOL = {
+  name: "save_guide",
+  description: "Save the guide you just showed (guide_on_screen, or the steps the user just completed with guide_step) under a short title, so the user can ask for it again later. Saved guides find their controls by on-screen text, so they still work after the window moves.",
+  parameters: { type: "OBJECT", properties: { title: { type: "STRING", description: "A short title, for example Export a PDF." } }, required: ["title"] },
+};
+
+/** Replays a saved guide, or lists the saved guides when no title is given. */
+export const PLAY_GUIDE_TOOL = {
+  name: "play_guide",
+  description: "Replay a saved guide by title on the current screen. With no title, returns the list of saved guide titles so you can ask which one.",
+  parameters: { type: "OBJECT", properties: { title: { type: "STRING", description: "Title or a word from it. Omit to list saved guides." } } },
+};
+
+/** Clears any guide marks from the screen. */
+export const STOP_GUIDE_TOOL = {
+  name: "stop_guide",
+  description: "Clear the cursor and drawings left on the screen by guide_on_screen or guide_step.",
+  parameters: { type: "OBJECT", properties: {} },
 };
 
 const DEFAULT_INSTRUCTIONS = "You are Hook, a concise, friendly voice assistant. Keep spoken answers short.";
@@ -74,6 +143,10 @@ export function createGeminiLiveAdapter(io: AdapterIo, settings: LiveSettings): 
   let usage: { input_tokens: number; output_tokens: number } = { input_tokens: 0, output_tokens: 0 };
   const pending: string[] = [];
   const toolNames = new Map<string, string>();
+  let imageCall: string | undefined;
+  let spokenTurn = false;
+  let recording = false;
+  let previousSnapshot: { id: string; jpeg: string } | undefined;
 
   const send = (obj: unknown) => io.toUpstream(JSON.stringify(obj));
   const emit = (obj: unknown) => io.toClient(JSON.stringify(obj));
@@ -94,7 +167,7 @@ export function createGeminiLiveAdapter(io: AdapterIo, settings: LiveSettings): 
         inputAudioTranscription: {},
         outputAudioTranscription: {},
         // googleSearch is Google's own grounding tool: it runs inside the session, so web questions need no round trip through us.
-        tools: [{ functionDeclarations: [RUN_TASK_TOOL, LOOK_AT_SCREEN_TOOL] }, { googleSearch: {} }],
+        tools: [{ functionDeclarations: [RUN_TASK_TOOL, SCHEDULE_DAILY_TASK_TOOL, LOOK_AT_SCREEN_TOOL, GUIDE_ON_SCREEN_TOOL, GUIDE_STEP_TOOL, STOP_GUIDE_TOOL, SAVE_GUIDE_TOOL, PLAY_GUIDE_TOOL] }, { googleSearch: {} }],
       },
     });
   };
@@ -103,22 +176,66 @@ export function createGeminiLiveAdapter(io: AdapterIo, settings: LiveSettings): 
     switch (obj?.type) {
       case "input_audio_buffer.append":
         if (typeof obj.audio === "string") {
+          recording = true;
           const rate = Number(obj.rate);
           const mimeType = rate >= 8000 && rate <= 48000 ? `audio/pcm;rate=${Math.round(rate)}` : LIVE_AUDIO_MIME;
           send({ realtimeInput: { audio: { data: obj.audio, mimeType } } });
         }
         break;
       case "input_audio_buffer.commit":
+        recording = false;
         send({ realtimeInput: { audioStreamEnd: true } });
         break;
+      case "ptt.snapshot": {
+        if (!recording || settings.model !== "gemini-3.8-live") break;
+        const id = obj.id ?? obj.fallbackId;
+        if (id !== undefined && (typeof id !== "string" || !/^[A-Za-z0-9-]{1,64}$/.test(id))) break;
+        let jpeg: string;
+        if (typeof obj.ref === "string") {
+          if (!previousSnapshot || previousSnapshot.id !== obj.ref) {
+            emit({ type: "ptt.snapshot.missing", id });
+            break;
+          }
+          jpeg = previousSnapshot.jpeg;
+        } else {
+          if (!id || typeof obj.jpeg !== "string" || obj.jpeg.length > 4 * Math.ceil(256 * 1024 / 3) || !obj.jpeg.startsWith("/9j/")) break;
+          const bytes = Buffer.from(obj.jpeg, "base64");
+          if (bytes.length > 256 * 1024 || bytes.at(-2) !== 255 || bytes.at(-1) !== 217 || bytes.toString("base64") !== obj.jpeg) break;
+          jpeg = obj.jpeg;
+          previousSnapshot = { id, jpeg };
+        }
+        recording = false;
+        send({ realtimeInput: { video: { mimeType: "image/jpeg", data: jpeg } } });
+        if (id) emit({ type: "ptt.snapshot.accepted", id });
+        break;
+      }
       case "conversation.item.create": {
         if (obj.item?.type === "function_call_output") {
           const id = String(obj.item.call_id ?? "");
-          send({ toolResponse: { functionResponses: [{ id, name: toolNames.get(id) ?? RUN_TASK_TOOL.name, response: { output: String(obj.item.output ?? "") } }] } });
+          const name = toolNames.get(id) ?? RUN_TASK_TOOL.name;
+          toolNames.delete(id);
+          const jpeg = obj.item.screen_jpeg;
+          let parts;
+          if (imageCall === id) {
+            imageCall = undefined;
+            if (typeof jpeg === "string" && jpeg.length <= 4 * Math.ceil(256 * 1024 / 3) && jpeg.startsWith("/9j/")) {
+              const bytes = Buffer.from(jpeg, "base64");
+              if (bytes.length <= 256 * 1024 && bytes.toString("base64") === jpeg && bytes.at(-2) === 0xff && bytes.at(-1) === 0xd9)
+                parts = [{ inlineData: { mimeType: "image/jpeg", data: jpeg } }];
+            }
+          }
+          const visualEvidence = name === LOOK_AT_SCREEN_TOOL.name
+            ? (parts ? "foreground_window_image" : "text_only")
+            : undefined;
+          send({ toolResponse: { functionResponses: [{ id, name, response: { output: String(obj.item.output ?? ""), visualEvidence }, parts }] } });
           break;
         }
         const text = (obj.item?.content ?? []).map((c: any) => c?.text).filter((t: unknown) => typeof t === "string").join(" ");
-        if (text) send({ realtimeInput: { text } });
+        if (text) {
+          spokenTurn = false;
+          imageCall = undefined;
+          send({ realtimeInput: { text } });
+        }
         break;
       }
       case "session.update":
@@ -150,7 +267,7 @@ export function createGeminiLiveAdapter(io: AdapterIo, settings: LiveSettings): 
       if (!msg) return;
       if (msg.setupComplete) {
         ready = true;
-        emit({ type: "session.created" });
+        emit({ type: "session.created", ptt_snapshot: settings.model === "gemini-3.8-live" || undefined });
         for (const p of pending.splice(0)) forward(parse(p));
         return;
       }
@@ -161,11 +278,14 @@ export function createGeminiLiveAdapter(io: AdapterIo, settings: LiveSettings): 
       if (msg.usageMetadata) {
         usage = { input_tokens: Number(msg.usageMetadata.promptTokenCount) || 0, output_tokens: Number(msg.usageMetadata.responseTokenCount) || 0 };
       }
+      const sc = msg.serverContent;
+      if (sc?.interrupted || msg.toolCallCancellation) { spokenTurn = false; imageCall = undefined; }
+      if (sc?.inputTranscription?.text?.trim()) spokenTurn = true;
       for (const call of msg.toolCall?.functionCalls ?? []) {
         toolNames.set(String(call.id), String(call.name));
-        emit({ type: "response.function_call_arguments.done", call_id: call.id, name: call.name, arguments: JSON.stringify(call.args ?? {}) });
+        imageCall = spokenTurn && settings.model === "gemini-3.8-live" && call.name === LOOK_AT_SCREEN_TOOL.name && typeof call.id === "string" && call.id ? call.id : undefined;
+        emit({ type: "response.function_call_arguments.done", call_id: call.id, name: call.name, arguments: JSON.stringify(call.args ?? {}), screen_image: imageCall ? "jpeg" : undefined });
       }
-      const sc = msg.serverContent;
       if (!sc) return;
       if (sc.inputTranscription?.text) {
         if (inputDone) {
@@ -186,6 +306,7 @@ export function createGeminiLiveAdapter(io: AdapterIo, settings: LiveSettings): 
         emit({ type: "response.output_audio_transcript.delta", delta: sc.outputTranscription.text });
       }
       if (sc.turnComplete) {
+        spokenTurn = false;
         flushInput();
         heardText = "";
         inputDone = false;

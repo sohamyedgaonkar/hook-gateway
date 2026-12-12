@@ -1,6 +1,8 @@
 import type pg from "pg";
 import { GatewayDb } from "../db.js";
 
+export type RoutineTrigger = "cron" | "first_online_daily";
+
 export interface Routine {
   id: string;
   name: string;
@@ -8,10 +10,12 @@ export interface Routine {
   timezone: string;
   task: string;
   enabled: boolean;
+  trigger: RoutineTrigger;
+  topic: string | null;
   createdAt: string;
   updatedAt: string;
 }
-export type RoutineInput = Pick<Routine, "name" | "cron" | "timezone" | "task" | "enabled">;
+export type RoutineInput = Pick<Routine, "name" | "cron" | "timezone" | "task" | "enabled" | "trigger" | "topic">;
 export interface RoutineRun {
   id: string;
   routineId: string;
@@ -23,6 +27,7 @@ export interface RoutineRun {
 export interface RoutineStore {
   list(userId: string): Promise<Routine[]>;
   count(userId: string): Promise<number>;
+  countDaily(userId: string): Promise<number>;
   create(userId: string, input: RoutineInput): Promise<Routine>;
   update(userId: string, id: string, patch: Partial<RoutineInput>): Promise<Routine | null>;
   remove(userId: string, id: string): Promise<boolean>;
@@ -39,6 +44,7 @@ export class MemoryRoutineStore implements RoutineStore {
 
   async list(userId: string) { return [...this.routines.values()].filter((r) => r.userId === userId).map(strip); }
   async count(userId: string) { return (await this.list(userId)).length; }
+  async countDaily(userId: string) { return (await this.list(userId)).filter((r) => r.trigger === "first_online_daily").length; }
   async create(userId: string, input: RoutineInput) {
     const now = new Date().toISOString();
     const r = { ...input, id: crypto.randomUUID(), userId, createdAt: now, updatedAt: now };
@@ -71,9 +77,10 @@ export class MemoryRoutineStore implements RoutineStore {
 }
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-const COLS = "id, name, cron, timezone, task, enabled, created_at, updated_at";
+const COLS = "id, name, cron, timezone, task, enabled, trigger_kind, topic, created_at, updated_at";
 const row = (r: Record<string, any>): Routine => ({
   id: r.id, name: r.name, cron: r.cron, timezone: r.timezone, task: r.task, enabled: r.enabled,
+  trigger: r.trigger_kind, topic: r.topic ?? null,
   createdAt: new Date(r.created_at).toISOString(), updatedAt: new Date(r.updated_at).toISOString(),
 });
 const runRow = (r: Record<string, any>): RoutineRun => ({
@@ -101,11 +108,16 @@ export class PgRoutineStore implements RoutineStore {
     const res = await this.pool.query("SELECT COUNT(*)::int AS n FROM agent_routines WHERE user_id = $1", [userId]);
     return res.rows[0].n;
   }
+  async countDaily(userId: string) {
+    if (!UUID_RE.test(userId)) return 0;
+    const res = await this.pool.query("SELECT COUNT(*)::int AS n FROM agent_routines WHERE user_id = $1 AND trigger_kind = 'first_online_daily'", [userId]);
+    return res.rows[0].n;
+  }
   async create(userId: string, i: RoutineInput) {
     await this.ensureTestUser(userId);
     const res = await this.pool.query(
-      `INSERT INTO agent_routines (user_id, name, cron, timezone, task, enabled) VALUES ($1,$2,$3,$4,$5,$6) RETURNING ${COLS}`,
-      [userId, i.name, i.cron, i.timezone, i.task, i.enabled]
+      `INSERT INTO agent_routines (user_id, name, cron, timezone, task, enabled, trigger_kind, topic) VALUES ($1,$2,$3,$4,$5,$6,$7,$8) RETURNING ${COLS}`,
+      [userId, i.name, i.cron, i.timezone, i.task, i.enabled, i.trigger, i.topic]
     );
     return row(res.rows[0]);
   }
@@ -113,7 +125,7 @@ export class PgRoutineStore implements RoutineStore {
     if (!UUID_RE.test(userId) || !UUID_RE.test(id)) return null;
     const sets: string[] = [];
     const params: unknown[] = [id, userId];
-    for (const k of ["name", "cron", "timezone", "task", "enabled"] as const) {
+    for (const k of ["name", "cron", "timezone", "task", "enabled", "topic"] as const) {
       if (p[k] !== undefined) sets.push(`${k} = $${params.push(p[k])}`);
     }
     const sql = sets.length

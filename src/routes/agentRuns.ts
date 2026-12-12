@@ -1,6 +1,6 @@
 import { Hono } from "hono";
 import type { Context } from "hono";
-import { sharedAgentRunStore, type AgentRun, type AgentRunArtifact, type AgentRunInput, type AgentRunStatus, type AgentRunStep, type AgentRunStore } from "../agentRuns/agentRunStore.js";
+import { sharedAgentRunStore, type AgentRun, type AgentRunArtifact, type AgentRunHeadline, type AgentRunInput, type AgentRunStatus, type AgentRunStep, type AgentRunStore } from "../agentRuns/agentRunStore.js";
 import type { GatewayEnv } from "../types.js";
 
 /** Swappable in tests. */
@@ -11,6 +11,8 @@ export const agentRunsRouter = new Hono<GatewayEnv>();
 const MAX_ID = 128;
 const MAX_TASK = 20000;
 const MAX_RESULT = 100000;
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const MAX_HEADLINES = 8;
 const MAX_STEPS = 200;
 const MAX_ARTIFACTS = 50;
 const DEFAULT_PAGE = 20;
@@ -54,6 +56,27 @@ function parseArtifacts(v: unknown): AgentRunArtifact[] | null {
   return out;
 }
 
+function parseHeadlines(v: unknown): AgentRunHeadline[] | null {
+  if (v === undefined || v === null) return [];
+  if (!Array.isArray(v) || v.length > MAX_HEADLINES) return null;
+  const out: AgentRunHeadline[] = [];
+  for (const h of v) {
+    if (!isObject(h)) return null;
+    const title = clean(h.title, 200);
+    if (!title) return null;
+    const summary = h.summary === undefined || h.summary === null ? "" : typeof h.summary === "string" && h.summary.length <= 500 && !h.summary.includes("\u0000") ? h.summary : null;
+    if (summary === null) return null;
+    let url: string | null = null;
+    if (h.url !== undefined && h.url !== null) {
+      const u = clean(h.url, 2000);
+      if (!u || !/^https?:\/\//i.test(u)) return null;
+      url = u;
+    }
+    out.push({ title, summary, url });
+  }
+  return out;
+}
+
 const toWire = (r: AgentRun) => ({
   run_id: r.runId,
   thread_id: r.threadId,
@@ -68,6 +91,9 @@ const toWire = (r: AgentRun) => ({
   ended_at: r.endedAt ? r.endedAt.toISOString() : null,
   duration_ms: r.durationMs,
   updated_at: r.updatedAt.toISOString(),
+  routine_id: r.routineId,
+  day_key: r.dayKey,
+  headlines: r.headlines,
 });
 
 agentRunsRouter.put("/:id", async (c) => {
@@ -94,8 +120,16 @@ agentRunsRouter.put("/:id", async (c) => {
   if (!artifacts) return invalid(c, `artifacts must be an array of at most ${MAX_ARTIFACTS} {kind, value, title} objects.`);
   const durationMs = typeof body.duration_ms === "number" && Number.isFinite(body.duration_ms) && body.duration_ms >= 0 ? Math.round(body.duration_ms) : null;
 
+  const routineId = body.routine_id === undefined || body.routine_id === null ? null : typeof body.routine_id === "string" && UUID_RE.test(body.routine_id) ? body.routine_id : undefined;
+  if (routineId === undefined) return invalid(c, "routine_id must be a UUID.");
+  const dayKey = body.day_key === undefined || body.day_key === null ? null : typeof body.day_key === "string" && /^\d{4}-\d{2}-\d{2}$/.test(body.day_key) ? body.day_key : undefined;
+  if (dayKey === undefined) return invalid(c, "day_key must be YYYY-MM-DD.");
+  const headlines = parseHeadlines(body.headlines);
+  if (!headlines) return invalid(c, `headlines must be at most ${MAX_HEADLINES} {title, summary, url?} objects with http(s) links.`);
+
   const input: AgentRunInput = {
     runId, threadId, task, source, status: body.status as AgentRunStatus, resultText, error, steps, artifacts, startedAt, endedAt, durationMs,
+    routineId, dayKey, headlines,
   };
   const run = await agentRunDeps.store.upsert(c.get("userId"), input, new Date());
   return c.json(toWire(run));
@@ -111,7 +145,9 @@ agentRunsRouter.get("/", async (c) => {
   const beforeParam = c.req.query("before");
   const before = beforeParam === undefined ? undefined : parseDate(beforeParam) ?? undefined;
   if (beforeParam !== undefined && !before) return invalid(c, "before must be an ISO date.");
-  const page = await agentRunDeps.store.list(c.get("userId"), limit, before);
+  const routineParam = c.req.query("routine_id");
+  if (routineParam !== undefined && !UUID_RE.test(routineParam)) return invalid(c, "routine_id must be a UUID.");
+  const page = await agentRunDeps.store.list(c.get("userId"), limit, before, routineParam);
   const last = page.runs[page.runs.length - 1];
   return c.json({ runs: page.runs.map(toWire), next_before: page.hasMore && last ? last.startedAt.toISOString() : null });
 });

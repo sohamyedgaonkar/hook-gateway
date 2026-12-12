@@ -3,7 +3,7 @@ import type { AgentRun, AgentRunInput, AgentRunPage, AgentRunStatus, AgentRunSto
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const COLUMNS =
-  "user_id, run_id, thread_id, task, source, status, result_text, error, steps, artifacts, started_at, ended_at, duration_ms, updated_at";
+  "user_id, run_id, thread_id, task, source, status, result_text, error, steps, artifacts, started_at, ended_at, duration_ms, updated_at, routine_id, day_key, headlines";
 
 function fromRow(r: Record<string, any>): AgentRun {
   return {
@@ -21,6 +21,9 @@ function fromRow(r: Record<string, any>): AgentRun {
     endedAt: r.ended_at ? new Date(r.ended_at) : null,
     durationMs: r.duration_ms === null ? null : Number(r.duration_ms),
     updatedAt: new Date(r.updated_at),
+    routineId: r.routine_id ?? null,
+    dayKey: r.day_key ?? null,
+    headlines: r.headlines ?? [],
   };
 }
 
@@ -40,16 +43,18 @@ export class PgAgentRunStore implements AgentRunStore {
     await this.ensureTestUser(userId);
     const res = await this.pool.query(
       `INSERT INTO agent_runs
-         (user_id, run_id, thread_id, task, source, status, result_text, error, steps, artifacts, started_at, ended_at, duration_ms, updated_at)
-       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9::jsonb, $10::jsonb, $11, $12, $13, $14)
+         (user_id, run_id, thread_id, task, source, status, result_text, error, steps, artifacts, started_at, ended_at, duration_ms, updated_at, routine_id, day_key, headlines)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9::jsonb, $10::jsonb, $11, $12, $13, $14, $15, $16, $17::jsonb)
        ON CONFLICT (user_id, run_id) DO UPDATE SET
          thread_id = EXCLUDED.thread_id, task = EXCLUDED.task, source = EXCLUDED.source, status = EXCLUDED.status,
          result_text = EXCLUDED.result_text, error = EXCLUDED.error, steps = EXCLUDED.steps, artifacts = EXCLUDED.artifacts,
-         started_at = EXCLUDED.started_at, ended_at = EXCLUDED.ended_at, duration_ms = EXCLUDED.duration_ms, updated_at = EXCLUDED.updated_at
+         started_at = EXCLUDED.started_at, ended_at = EXCLUDED.ended_at, duration_ms = EXCLUDED.duration_ms, updated_at = EXCLUDED.updated_at,
+         routine_id = EXCLUDED.routine_id, day_key = EXCLUDED.day_key, headlines = EXCLUDED.headlines
        RETURNING ${COLUMNS}`,
       [
         userId, input.runId, input.threadId, input.task, input.source, input.status, input.resultText, input.error,
         JSON.stringify(input.steps), JSON.stringify(input.artifacts), input.startedAt, input.endedAt, input.durationMs, now,
+        input.routineId, input.dayKey, JSON.stringify(input.headlines),
       ]
     );
     return fromRow(res.rows[0]);
@@ -61,11 +66,12 @@ export class PgAgentRunStore implements AgentRunStore {
     return res.rows[0] ? fromRow(res.rows[0]) : null;
   }
 
-  async list(userId: string, limit: number, before?: Date): Promise<AgentRunPage> {
+  async list(userId: string, limit: number, before?: Date, routineId?: string): Promise<AgentRunPage> {
     if (!UUID_RE.test(userId)) return { runs: [], hasMore: false };
     const params: unknown[] = [userId];
     let where = "user_id = $1";
     if (before) where += ` AND started_at < $${params.push(before)}`;
+    if (routineId) where += ` AND routine_id = $${params.push(routineId)}`;
     params.push(limit + 1);
     const res = await this.pool.query(
       `SELECT ${COLUMNS} FROM agent_runs WHERE ${where} ORDER BY started_at DESC LIMIT $${params.length}`,

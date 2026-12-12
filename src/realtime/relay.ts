@@ -82,7 +82,7 @@ export function relay(client: WebSocket, opts: RelayOptions): void {
   client.on("message", (data, binary) => {
     const n = size(data);
     clientFrames++;
-    if (clientFrames <= 3 && !binary) devLog("realtime", `client frame #${clientFrames}`, data.toString().slice(0, 160));
+    if (clientFrames <= 3 && !binary) devLog("realtime", `client frame #${clientFrames}: ${n} bytes`);
     if (n > opts.maxMessageBytes) return finish(CLOSE_TOO_BIG, "message too large");
     clientBytes += n;
     if (adapter) adapter.fromClient(data.toString());
