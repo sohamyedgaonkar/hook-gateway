@@ -72,6 +72,13 @@ export const LOOK_AT_SCREEN_TOOL = {
   },
 };
 
+const SHARED_DISPLAY_GUIDANCE = "Request frames from the client's existing user-approved display only when the task needs visual context, never for ordinary questions. The request does not grant access or prove a frame was received. Give spoken guidance using only what is visible in the latest frame. Do not request OCR or accessibility (AX) data, invent pointer locations, or claim to see the display before a frame is visible.";
+const REQUEST_SHARED_DISPLAY_TOOL = {
+  name: "request_shared_display",
+  description: SHARED_DISPLAY_GUIDANCE,
+  parameters: { type: "OBJECT", properties: {} },
+};
+
 const GUIDE_STEP_PROPERTIES = {
   find: { type: "STRING", description: "The exact name of the spot as look_at_screen shows it: a control's label, or the name of a whole area such as a tool window or panel. Hook finds it among the app's real controls and the text on screen, so prefer this over coordinates. To mark an area use the area's own name, not text inside it." },
   x: { type: "NUMBER", description: "Only if find is not possible: x of the spot's centre in screen points from the top-left of the main display." },
@@ -162,6 +169,7 @@ export function createGeminiLiveAdapter(io: AdapterIo, settings: LiveSettings): 
   let usage: { input_tokens: number; output_tokens: number } = { input_tokens: 0, output_tokens: 0 };
   const pending: string[] = [];
   const toolNames = new Map<string, string>();
+  const declaredNames = new Set<string>();
   let imageCall: string | undefined;
   let spokenTurn = false;
   let recording = false;
@@ -180,6 +188,26 @@ export function createGeminiLiveAdapter(io: AdapterIo, settings: LiveSettings): 
     const voiceId = String(session?.voice ?? session?.audio?.output?.voice ?? settings.defaultVoice).toLowerCase();
     const voice = GEMINI_VOICES[voiceId] ?? GEMINI_VOICES[settings.defaultVoice] ?? "Puck";
     const instructions = typeof session?.instructions === "string" && session.instructions.trim() ? session.instructions : DEFAULT_INSTRUCTIONS;
+    const localReaders = session?.local_screen_readers !== false;
+    const foreground = session?.foreground_tasks === true;
+    const step = foreground ? {
+      ...GUIDE_STEP_TOOL,
+      parameters: { ...GUIDE_STEP_TOOL.parameters, properties: { ...GUIDE_STEP_TOOL.parameters.properties,
+        expected_result: { type: "STRING", description: "Declare the distinctive visible final result implied by the goal before acting, not an intermediate control. Omit if the outcome requires user confirmation." },
+      } },
+    } : GUIDE_STEP_TOOL;
+    const functionDeclarations = [
+      RUN_TASK_TOOL, SCHEDULE_DAILY_TASK_TOOL,
+      ...(localReaders ? [LOOK_AT_SCREEN_TOOL, GUIDE_ON_SCREEN_TOOL, step, STOP_GUIDE_TOOL, SAVE_GUIDE_TOOL, PLAY_GUIDE_TOOL]
+        : [REQUEST_SHARED_DISPLAY_TOOL, STOP_GUIDE_TOOL]),
+      ...(foreground ? [localReaders ? FOREGROUND_TASK_TOOL : {
+        ...FOREGROUND_TASK_TOOL,
+        description: "Manage an existing foreground task by its known task_id. Never invent a task ID. Use spoken guidance; complete only on fresh visible evidence or explicit user confirmation. Background jobs are separate.",
+      }] : []),
+    ];
+    for (const tool of functionDeclarations) declaredNames.add(tool.name);
+    const screenInstructions = !localReaders ? `Use ${REQUEST_SHARED_DISPLAY_TOOL.name} for visual context. ${SHARED_DISPLAY_GUIDANCE}`
+      : guideCapable ? GUIDE_DISPLAY_INSTRUCTION : undefined;
     send({
       setup: {
         model: settings.modelPath,
@@ -187,17 +215,11 @@ export function createGeminiLiveAdapter(io: AdapterIo, settings: LiveSettings): 
           responseModalities: ["AUDIO"],
           speechConfig: { voiceConfig: { prebuiltVoiceConfig: { voiceName: voice } } },
         },
-        systemInstruction: { parts: [{ text: instructions }, ...(guideCapable ? [{ text: GUIDE_DISPLAY_INSTRUCTION }] : [])] },
+        systemInstruction: { parts: [{ text: instructions }, ...(screenInstructions ? [{ text: screenInstructions }] : [])] },
         inputAudioTranscription: {},
         outputAudioTranscription: {},
         // googleSearch is Google's own grounding tool: it runs inside the session, so web questions need no round trip through us.
-        tools: [{ functionDeclarations: [RUN_TASK_TOOL, SCHEDULE_DAILY_TASK_TOOL, LOOK_AT_SCREEN_TOOL, GUIDE_ON_SCREEN_TOOL,
-          session?.foreground_tasks === true ? {
-            ...GUIDE_STEP_TOOL,
-            parameters: { ...GUIDE_STEP_TOOL.parameters, properties: { ...GUIDE_STEP_TOOL.parameters.properties,
-              expected_result: { type: "STRING", description: "Declare the distinctive visible final result implied by the goal before acting, not an intermediate control. Omit if the outcome requires user confirmation." },
-            } },
-          } : GUIDE_STEP_TOOL, STOP_GUIDE_TOOL, SAVE_GUIDE_TOOL, PLAY_GUIDE_TOOL, ...(session?.foreground_tasks === true ? [FOREGROUND_TASK_TOOL] : [])] }, { googleSearch: {} }],
+        tools: [{ functionDeclarations }, { googleSearch: {} }],
       },
     });
   };
@@ -336,6 +358,10 @@ export function createGeminiLiveAdapter(io: AdapterIo, settings: LiveSettings): 
       if (sc?.interrupted || msg.toolCallCancellation) { spokenTurn = false; imageCall = undefined; }
       if (sc?.inputTranscription?.text?.trim()) spokenTurn = true;
       for (const call of msg.toolCall?.functionCalls ?? []) {
+        if (!declaredNames.has(call.name)) {
+          send({ toolResponse: { functionResponses: [{ id: call.id, name: call.name, response: { error: "Tool unavailable in this session." } }] } });
+          continue;
+        }
         if (call.name === GUIDE_STEP_TOOL.name) mayReserve = !guideID && call.args?.interactive_walkthrough === true;
         if (!conversationDisplay && call.name === STOP_GUIDE_TOOL.name) {
           mayReserve = false;
