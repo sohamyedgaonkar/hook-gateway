@@ -62,10 +62,13 @@ export interface LeaseServiceOptions {
 
 const DEFAULT_OPTIONS: LeaseServiceOptions = { costLimitUsd: 2, ttlSeconds: 900 };
 
+import { jobTraces } from "./jobTrace.js";
+
 export class LeaseService {
   /** Called when an account is deleted. */
   async purgeUser(userId: string): Promise<void> {
     await this.store.purgeUser(userId);
+    jobTraces.purge(userId);
   }
 
   private readonly options: LeaseServiceOptions;
