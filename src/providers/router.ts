@@ -35,7 +35,7 @@ export class ProviderRouter {
     return ProviderRouter.instance;
   }
 
-  public async *routeTurn(request: BrainTurnRequest): AsyncGenerator<StreamChunk, void, unknown> {
+  public async *routeTurn(request: BrainTurnRequest, observe?: (stage: "provider_selected" | "provider_failed", provider: string, status?: number) => void): AsyncGenerator<StreamChunk, void, unknown> {
     const breaker = CircuitBreaker.shared;
     const usable = this.providers.filter((p) => this.mock || p.isConfigured?.() !== false);
     if (usable.length === 0) {
@@ -59,6 +59,7 @@ export class ProviderRouter {
         continue;
       }
       let streamed = false;
+      observe?.("provider_selected", provider.name);
       try {
         for await (const chunk of provider.streamTurn(call)) {
           streamed = true;
@@ -66,6 +67,7 @@ export class ProviderRouter {
         }
         return;
       } catch (err: any) {
+        observe?.("provider_failed", provider.name, err instanceof UpstreamError ? err.status : undefined);
         const message = redactSecrets(String(err?.message ?? err));
         lastError = message;
         console.warn(`[ProviderRouter] ${provider.name} failed (${message}${err instanceof UpstreamError ? `: ${err.detail}` : ""}).`);
