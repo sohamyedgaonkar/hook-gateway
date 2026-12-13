@@ -14,6 +14,7 @@ import { devLog } from "../middleware/devLog.js";
 import type { BrainTurnRequest } from "../providers/types.js";
 import { validateBrainRequest } from "../providers/validateRequest.js";
 import type { GatewayEnv } from "../types.js";
+import { jobTraces } from "../agent/jobTrace.js";
 
 export const brainRouter = new Hono<GatewayEnv>();
 
@@ -27,6 +28,10 @@ brainRouter.post("/v2/turn", (c) => handleTurn(c, "deepseek-flash"));
 brainRouter.post("/turn", (c) => handleTurn(c));
 
 async function handleTurn(c: Context<GatewayEnv>, defaultModel?: string) {
+  const traceLease = c.req.header("X-Hook-Lease-ID");
+  const callId = c.req.header("X-Hook-Trace-Call");
+  const owner = c.get("userId");
+  if (traceLease) jobTraces.add(owner, traceLease, "gateway", "gateway_received", undefined, undefined, callId);
   let body: BrainTurnRequest;
   try {
     body = await c.req.json();
@@ -97,10 +102,14 @@ async function handleTurn(c: Context<GatewayEnv>, defaultModel?: string) {
 
       try {
         const router = ProviderRouter.shared;
-        for await (const chunk of router.routeTurn(body)) {
+        for await (const chunk of router.routeTurn(body, (stage, provider, status) => {
+          if (leaseId) jobTraces.add(owner, leaseId, "gateway", stage, status, provider, callId);
+        })) {
           if (cancelled) break;
           if (chunk.event !== "delta") devLog("brain", `turn ${requestId} event=${chunk.event}`, chunk.event === "error" ? chunk.data : undefined);
           sendEvent(chunk.event, chunk.data);
+          if (leaseId && (chunk.event === "tool_call" || chunk.event === "error" || chunk.event === "done"))
+            jobTraces.add(owner, leaseId, "gateway", chunk.event === "done" ? "model_done" : chunk.event === "error" ? "model_error" : "tool_requested", undefined, undefined, callId);
 
           if (chunk.event === "error") {
             await settle("refund");
@@ -128,6 +137,7 @@ async function handleTurn(c: Context<GatewayEnv>, defaultModel?: string) {
         // A stream that ends without `done` (provider dropped, client gone) must not consume quota.
         await settle("refund");
       } catch (err: any) {
+        if (leaseId) jobTraces.add(owner, leaseId, "gateway", "model_error", undefined, undefined, callId);
         await settle("refund");
         if (!cancelled) sendEvent("error", { error: redactSecrets(String(err?.message ?? err)), code: "STREAM_ERROR" });
       } finally {
