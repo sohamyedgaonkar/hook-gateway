@@ -10,6 +10,8 @@ import { sharedRoutineStore, type RoutineInput } from "../routines/routineStore.
 import { LeaseError, sharedLeaseService, type ExtraUsageApproval } from "../agent/leaseService.js";
 import { GatewayDb, JobOwnershipError } from "../db.js";
 import type { GatewayEnv } from "../types.js";
+import { isCallId, jobTraces } from "../agent/jobTrace.js";
+import { requireUserToken } from "../middleware/auth.js";
 
 export const agentRouter = new Hono<GatewayEnv>();
 
@@ -26,7 +28,10 @@ function leaseErrorResponse(c: import("hono").Context<GatewayEnv>, err: unknown)
 agentRouter.post("/turn-lease", async (c) => {
   const body = await c.req.json().catch(() => ({}));
   try {
-    return c.json(await sharedLeaseService.create(c.get("userId"), body));
+    const owner = c.get("userId");
+    const lease = await sharedLeaseService.create(owner, body);
+    jobTraces.begin(owner, lease.lease_id);
+    return c.json(lease);
   } catch (err) {
     return leaseErrorResponse(c, err);
   }
@@ -38,6 +43,24 @@ agentRouter.get("/turn-lease/:id/status", async (c) => {
   } catch (err) {
     return leaseErrorResponse(c, err);
   }
+});
+
+agentRouter.get("/turn-lease/:id/detail", requireUserToken, (c) => {
+  c.header("Cache-Control", "no-store");
+  const trace = jobTraces.detail(c.get("userId"), c.req.param("id")!);
+  return trace ? c.json(trace) : c.json({code:"TRACE_NOT_FOUND"}, 404);
+});
+
+agentRouter.post("/turn-lease/:id/detail", requireUserToken, async (c) => {
+  const b = await c.req.json().catch(() => null);
+  if (!b || typeof b !== "object" || Object.keys(b).some(k => !["stage","status","call_id"].includes(k)) ||
+      !["helper_ready","model_attempt","model_http_error","model_network_error"].includes(b.stage) ||
+      (b.call_id !== undefined && !isCallId(b.call_id)) ||
+      (b.status !== undefined && (!Number.isInteger(b.status) || b.status < 100 || b.status > 599))) {
+    return c.json({code:"INVALID_TRACE_EVENT"}, 400);
+  }
+  return jobTraces.add(c.get("userId"), c.req.param("id")!, "client", b.stage, b.status, undefined, b.call_id)
+    ? c.body(null, 204) : c.json({code:"TRACE_NOT_FOUND"}, 404);
 });
 
 agentRouter.post("/turn-lease/:id/continue", async (c) => {
@@ -59,7 +82,10 @@ agentRouter.post("/turn-lease/:id/complete", async (c) => {
     return c.json({ code: "invalid_request", message: "status must be completed, cancelled or failed" }, 400);
   }
   try {
-    return c.json(await sharedLeaseService.complete(c.get("userId"), c.req.param("id"), body.status, body.thread_id));
+    const result = await sharedLeaseService.complete(c.get("userId"), c.req.param("id"), body.status, body.thread_id);
+    if (result.status === "completed" || result.status === "failed" || result.status === "cancelled")
+      jobTraces.add(c.get("userId"), c.req.param("id"), "gateway", result.status);
+    return c.json(result);
   } catch (err) {
     return leaseErrorResponse(c, err);
   }
