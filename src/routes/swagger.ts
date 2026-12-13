@@ -26,6 +26,15 @@ export const openApiSpec = {
   },
   security: [{ BearerAuth: [] }],
   paths: {
+    "/agent/turn-lease/{id}/detail": {
+      get: {
+        summary: "Read a background job timeline (own user session only)",
+        tags: ["Agent"],
+        parameters: [{name:"id", in:"path", required:true, schema:{type:"string", format:"uuid"}}],
+        responses: {200:{description:"Bounded, timestamped diagnostic events; missing stages are unknown"},
+          401:{description:"Sign in required"},403:{description:"User session required"},404:{description:"Trace unavailable"}},
+      },
+    },
     "/health": {
       get: {
         summary: "Service healthcheck",
