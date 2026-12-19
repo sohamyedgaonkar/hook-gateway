@@ -7,6 +7,7 @@ import { subscriptionStore } from "../billing/subscriptions.js";
 import { referralStore } from "../billing/referrals.js";
 import { sharedAgentMessageService } from "../threads/agentMessageService.js";
 import { sharedAgentRunStore } from "../agentRuns/agentRunStore.js";
+import { purgeUserSkills } from "../skills/store.js";
 import { purgeUserPreferences } from "../routes/preferences.js";
 import { sharedUsageService } from "../usage/usageService.js";
 import { AuthService } from "./authService.js";
@@ -36,6 +37,7 @@ export const sharedAuthService = new AuthService({
     await sharedUsageService.purgeUser(userId);
     await sharedAgentMessageService.purgeUser(userId);
     await sharedAgentRunStore.purgeUser(userId);
+    await purgeUserSkills(userId);
     const sub = subscriptionStore.get(userId);
     if (sub?.subscriptionId) await cancelStripeSubscription(sub.subscriptionId).catch(() => undefined);
     subscriptionStore.remove(userId);
