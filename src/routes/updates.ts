@@ -1,5 +1,6 @@
 import { Hono } from "hono";
 import { config } from "../config.js";
+import { GatewayDb } from "../db.js";
 import { appConfigStore } from "../policy/appConfig.js";
 import {
   buildAppcastXml,
@@ -12,6 +13,61 @@ import {
 import type { GatewayEnv } from "../types.js";
 
 export const updatesRouter = new Hono<GatewayEnv>();
+
+const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
+const inMemoryNotify = new Set<string>();
+const inMemoryDownloads: Record<PlatformName, number> = { macos: 0, windows: 0 };
+
+function normalizePlatform(raw: string): PlatformName | null {
+  const lower = raw.trim().toLowerCase();
+  if (lower === "macos" || lower === "mac") return "macos";
+  if (lower === "windows" || lower === "win") return "windows";
+  return null;
+}
+
+function defaultFilenameFor(platform: PlatformName, version?: string): string {
+  const safeVer = version && /^[0-9A-Za-z._-]+$/.test(version) ? `-${version}` : "";
+  return platform === "macos" ? `Hook${safeVer}.dmg` : `HookSetup${safeVer}_x64.exe`;
+}
+
+async function recordDownload(platform: PlatformName, version?: string): Promise<void> {
+  inMemoryDownloads[platform] += 1;
+  const pool = GatewayDb.shared.pgPool;
+  if (!pool) return;
+  try {
+    await pool.query(
+      `INSERT INTO public.download_events (platform, version) VALUES ($1, $2)`,
+      [platform, version ?? null]
+    );
+  } catch {
+    // Telemetry is best-effort and must never fail an installer download
+  }
+}
+
+async function saveReleaseNotification(email: string, platform: "macos" | "windows" | "all"): Promise<void> {
+  inMemoryNotify.add(`${email}|${platform}`);
+  const pool = GatewayDb.shared.pgPool;
+  if (!pool) return;
+  try {
+    await pool.query(
+      `INSERT INTO public.release_notifications (email, platform) VALUES ($1, $2) ON CONFLICT (email, platform) DO NOTHING`,
+      [email, platform]
+    );
+  } catch {
+    // In-memory store retains signup when PostgreSQL is unavailable (e.g. test/dev mode)
+  }
+}
+
+// Public CORS headers so the Hook marketing website on any origin can read releases and subscribe
+updatesRouter.use("*", async (c, next) => {
+  c.header("Access-Control-Allow-Origin", "*");
+  c.header("Access-Control-Allow-Methods", "GET, POST, OPTIONS");
+  c.header("Access-Control-Allow-Headers", "Content-Type");
+  if (c.req.method === "OPTIONS") {
+    return c.body(null, 204);
+  }
+  await next();
+});
 
 function publicBaseUrlFromRequest(c: { req: { header: (name: string) => string | undefined; url: string } }): string {
   const configured = process.env.HOOK_PUBLIC_URL?.trim();
@@ -55,6 +111,28 @@ updatesRouter.get("/manifest", async (c) => {
   });
 });
 
+updatesRouter.post("/notify", async (c) => {
+  let body: { email?: unknown; platform?: unknown };
+  try {
+    body = await c.req.json();
+  } catch {
+    return c.json({ error: "Invalid JSON body.", code: "BAD_REQUEST" }, 400);
+  }
+  const email = typeof body.email === "string" ? body.email.trim().toLowerCase() : "";
+  if (!email || email.length > 254 || !EMAIL_RE.test(email)) {
+    return c.json({ error: "Please enter a valid email address.", code: "INVALID_EMAIL" }, 400);
+  }
+  const rawPlat = typeof body.platform === "string" ? body.platform.trim().toLowerCase() : "all";
+  let platform: "macos" | "windows" | "all";
+  if (rawPlat === "all" || rawPlat === "") platform = "all";
+  else if (rawPlat === "macos" || rawPlat === "mac") platform = "macos";
+  else if (rawPlat === "windows" || rawPlat === "win") platform = "windows";
+  else return c.json({ error: "Unknown platform.", code: "INVALID_PLATFORM" }, 400);
+
+  await saveReleaseNotification(email, platform);
+  return c.json({ ok: true, subscribed: true, platform });
+});
+
 updatesRouter.get("/macos/appcast.xml", async (c) => {
   const releases = await updatesStore.get();
   const appCfg = appConfigStore.get();
@@ -77,16 +155,17 @@ updatesRouter.get("/windows/manifest.json", async (c) => {
 });
 
 updatesRouter.get("/download/:platform", async (c) => {
-  const rawPlatform = c.req.param("platform");
-  if (rawPlatform !== "macos" && rawPlatform !== "windows") {
+  const platform = normalizePlatform(c.req.param("platform") ?? "");
+  if (!platform) {
     return c.json({ error: "Unknown platform", code: "INVALID_PLATFORM" }, 400);
   }
-  const platform: PlatformName = rawPlatform;
   const releases = await updatesStore.get();
   const release = releases[platform];
   if (!release || !isValidUpdateUrl(release.url)) {
     return c.json({ error: "No update artifact configured for this platform.", code: "UPDATE_NOT_AVAILABLE" }, 404);
   }
+
+  void recordDownload(platform, release.version);
 
   if (!release.proxy_download) {
     return c.redirect(release.url, 302);
@@ -112,11 +191,14 @@ updatesRouter.get("/download/:platform", async (c) => {
 
   const outHeaders: Record<string, string> = {
     "Content-Type": upstream.headers.get("content-type") || "application/octet-stream",
+    "Access-Control-Allow-Origin": "*",
   };
   const len = upstream.headers.get("content-length");
   if (len) outHeaders["Content-Length"] = len;
-  const disposition = upstream.headers.get("content-disposition");
-  if (disposition) outHeaders["Content-Disposition"] = disposition;
+  const disposition =
+    upstream.headers.get("content-disposition") ||
+    `attachment; filename="${defaultFilenameFor(platform, release.version)}"`;
+  outHeaders["Content-Disposition"] = disposition;
 
   return new Response(upstream.body, { status: 200, headers: outHeaders });
 });
