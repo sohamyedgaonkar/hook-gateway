@@ -36,10 +36,10 @@ export interface LiveSettings {
   modelPath: string;
 }
 
-/** Lets a voice conversation hand real work (files, web, apps) to the background agent. */
+/** Lets a voice conversation hand real work (files, web, apps, on-screen drawing & UI highlighting) to the background agent. */
 export const RUN_TASK_TOOL = {
   name: "run_task",
-  description: "Start a background agent for a task that needs the user's computer, files or apps, or long multi-step research. Returns immediately; the result is announced later. To add to, change or build on an agent task from earlier (even one that has finished), set continue_from: the agent gets that earlier task and its result along with the new instruction. A task that is still running just receives the instruction.",
+  description: "Start a background agent for a task that needs the user's computer, files or apps, deep multi-step research, drawing/diagramming/3D models, or highlighting, circling or pointing out UI on the user's screen. Returns immediately; the result is announced later. To add to, change or build on an agent task from earlier (even one that has finished), set continue_from: the agent gets that earlier task and its result along with the new instruction. A task that is still running just receives the instruction.",
   parameters: { type: "OBJECT", properties: { task: { type: "STRING", description: "What the agent should do, in the user's words." }, continue_from: { type: "STRING", description: "A few words naming the earlier agent task this continues, such as 'monalisa', or 'last' for the most recent. Leave out for a new, unrelated task." } }, required: ["task"] },
 };
 
@@ -62,11 +62,11 @@ export const SCHEDULE_DAILY_TASK_TOOL = {
 export const LOOK_AT_SCREEN_TOOL = {
   name: "look_at_screen",
   description:
-    "Read current controls and desktop text. For colors or other appearance questions, call this for a fresh look even if recent screen text is available. Only the optional attached image shows appearance, and only inside one foreground window. Base visual claims on what you can distinguish in that image, not OCR, control names, typical themes or a previous frame. If visualEvidence is text_only or the target isn't visible in the image, say you can't verify its appearance.",
+    "Read current controls and desktop text. For colors or other appearance questions, call this for a fresh look even if recent screen text is available. Only the optional attached image shows appearance, and only inside one foreground window. Base visual claims on what you can distinguish in that image, not OCR, control names, typical themes or a previous frame. If visualEvidence is text_only or the target isn't visible in the image, say you can't verify its appearance. If they ask to highlight, circle, point out, or visually draw on screen, call run_task instead.",
   parameters: {
     type: "OBJECT",
     properties: {
-      app: { type: "STRING", description: "Optional app name to outline instead of the front app, for example Safari." },
+      app: { type: "STRING", description: "Optional app name to outline instead of the front app, for example Chrome or Edge." },
       include_text: { type: "BOOLEAN", description: "Read the text on the whole screen too. Defaults to true; set false for a quicker look at just the window's controls." },
     },
   },
