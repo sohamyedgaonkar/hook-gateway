@@ -50,7 +50,16 @@ export function saveConnection(
     refresh: c.refresh ? seal(c.refresh) : undefined,
   };
   if (!byUser.has(userId)) byUser.set(userId, new Map());
-  byUser.get(userId)!.set(conn.id, conn);
+  const userConns = byUser.get(userId)!;
+  if (c.provider !== "custom") {
+    for (const existing of [...userConns.values()]) {
+      if (existing.provider === c.provider) {
+        userConns.delete(existing.id);
+        persistDelete("connections", userId, existing.id);
+      }
+    }
+  }
+  userConns.set(conn.id, conn);
   persist(conn);
   return conn;
 }
