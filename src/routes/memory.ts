@@ -36,6 +36,18 @@ function entry(userId: string): UserMemory {
   return m;
 }
 
+/** Updates the user's synced memory markdown from background profile distillation. */
+export function syncUserMemoryMarkdown(userId: string, markdown: string): number {
+  const clipped = markdown.slice(0, MAX_BYTES);
+  const m = entry(userId);
+  const current = m.versions[m.versions.length - 1]?.version ?? 0;
+  const version = current + 1;
+  m.versions.push({ version, markdown: clipped, updated_at: new Date().toISOString(), device_id: "learning-distiller" });
+  if (m.versions.length > MAX_VERSIONS) m.versions.shift();
+  save(userId);
+  return version;
+}
+
 export const memoryRouter = new Hono<GatewayEnv>();
 
 memoryRouter.get("/memory", (c) => {
