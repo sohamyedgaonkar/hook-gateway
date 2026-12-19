@@ -80,6 +80,52 @@ export const openApiSpec = {
         responses: { 200: { description: "Windows update feed JSON" } },
       },
     },
+    "/updates/download/{platform}": {
+      get: {
+        summary: "Download or redirect to the latest macOS (.dmg) or Windows (.exe) installer",
+        tags: ["System"],
+        security: [],
+        parameters: [
+          {
+            name: "platform",
+            in: "path",
+            required: true,
+            schema: { type: "string", enum: ["macos", "mac", "windows", "win"] },
+          },
+        ],
+        responses: {
+          200: { description: "Direct installer binary stream" },
+          302: { description: "Redirect to hosted installer download URL" },
+          404: { description: "No installer available yet for the requested platform" },
+        },
+      },
+    },
+    "/updates/notify": {
+      post: {
+        summary: "Subscribe an email address to macOS or Windows installer release notifications",
+        tags: ["System"],
+        security: [],
+        requestBody: {
+          required: true,
+          content: {
+            "application/json": {
+              schema: {
+                type: "object",
+                required: ["email"],
+                properties: {
+                  email: { type: "string", format: "email" },
+                  platform: { type: "string", enum: ["macos", "mac", "windows", "win", "all"] },
+                },
+              },
+            },
+          },
+        },
+        responses: {
+          200: { description: "Subscribed to release notifications" },
+          400: { description: "Invalid email or platform" },
+        },
+      },
+    },
     "/auth/signup": {
       post: {
         summary: "Register new user account & device",
