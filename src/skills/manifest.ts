@@ -9,6 +9,8 @@ export interface SkillManifest {
   instructions: string;
   tools: string[];
   version: number;
+  category?: string;
+  tags?: string[];
 }
 
 export function validateManifest(input: unknown): { ok: true; manifest: SkillManifest } | { ok: false; errors: string[] } {
@@ -19,15 +21,29 @@ export function validateManifest(input: unknown): { ok: true; manifest: SkillMan
   const title = str("title");
   const description = str("description");
   const instructions = str("instructions");
+  const category = str("category");
   const tools = Array.isArray(m.tools) ? m.tools : [];
+  const rawTags = Array.isArray(m.tags) ? m.tags : [];
   if (!NAME_RE.test(name)) errors.push("name must be 3-40 chars: lowercase letters, digits, hyphens");
   if (!title) errors.push("title required");
   if (!description) errors.push("description required");
   if (!instructions) errors.push("instructions required");
   if (!tools.every((t) => typeof t === "string")) errors.push("tools must be strings");
-  const toolList = tools.filter((t): t is string => typeof t === "string");
+  if (!rawTags.every((t) => typeof t === "string")) errors.push("tags must be strings");
+  const toolList = tools.filter((t): t is string => typeof t === "string").map((t) => t.trim()).filter(Boolean);
+  const tagList = rawTags.filter((t): t is string => typeof t === "string").map((t) => t.trim()).filter(Boolean);
   for (const t of toolList) if (FORBIDDEN_TOOLS.has(t)) errors.push(`tool not allowed: ${t}`);
   if (Buffer.byteLength(JSON.stringify(input ?? {})) > MAX_SKILL_BYTES) errors.push(`skill exceeds ${MAX_SKILL_BYTES} bytes`);
   if (errors.length) return { ok: false, errors };
-  return { ok: true, manifest: { name, title, description, instructions, tools: [...new Set(toolList)], version: typeof m.version === "number" ? m.version : 1 } };
+  const manifest: SkillManifest = {
+    name,
+    title,
+    description,
+    instructions,
+    tools: [...new Set(toolList)],
+    version: typeof m.version === "number" ? m.version : 1,
+  };
+  if (category) manifest.category = category;
+  if (tagList.length) manifest.tags = [...new Set(tagList)];
+  return { ok: true, manifest };
 }
