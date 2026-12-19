@@ -56,6 +56,30 @@ export const openApiSpec = {
         responses: { 200: { description: "App configuration object" } },
       },
     },
+    "/updates/manifest": {
+      get: {
+        summary: "Get combined macOS and Windows auto-update release metadata",
+        tags: ["System"],
+        security: [],
+        responses: { 200: { description: "Update manifest for macOS and Windows" } },
+      },
+    },
+    "/updates/macos/appcast.xml": {
+      get: {
+        summary: "Get Sparkle 2 XML appcast feed for macOS auto-updates",
+        tags: ["System"],
+        security: [],
+        responses: { 200: { description: "Sparkle 2 RSS/XML appcast" } },
+      },
+    },
+    "/updates/windows/manifest.json": {
+      get: {
+        summary: "Get Windows auto-update release manifest",
+        tags: ["System"],
+        security: [],
+        responses: { 200: { description: "Windows update feed JSON" } },
+      },
+    },
     "/auth/signup": {
       post: {
         summary: "Register new user account & device",
