@@ -12,6 +12,7 @@ import { assertProductionConfig, config } from "./config.js";
 import { appVersionGate } from "./middleware/appVersion.js";
 import { authMiddleware, requireUserToken } from "./middleware/auth.js";
 import { appConfigRouter } from "./routes/appConfig.js";
+import { updatesRouter } from "./routes/updates.js";
 import { authRouter } from "./routes/auth.js";
 import { agentRouter } from "./routes/agent.js";
 import { attachRealtimeRelay } from "./realtime/attach.js";
@@ -80,6 +81,7 @@ app.use("/agent-messages", requireUserToken);
 app.use("/agent-runs/*", requireUserToken);
 app.use("/agent-runs", requireUserToken);
 app.route("/app", appConfigRouter);
+app.route("/updates", updatesRouter);
 app.route("/auth", authRouter);
 app.route("/brain/ears", earsRouter);
 app.route("/brain", brainRouter);
@@ -108,9 +110,10 @@ app.route("/", threadsRouter);
 app.route("/agent-runs", agentRunsRouter);
 app.route("/", swaggerRouter);
 
-// Start HTTP server when executed directly as entrypoint
+// Start HTTP server when executed directly as entrypoint (cross-platform / and \ paths)
+const entryPath = process.argv[1]?.replace(/\\/g, "/");
 const isDirectExecution = Boolean(
-  process.argv[1]?.endsWith("/index.js") || process.argv[1]?.endsWith("/index.ts")
+  entryPath?.endsWith("/index.js") || entryPath?.endsWith("/index.ts")
 );
 
 if (isDirectExecution && process.env.NODE_ENV !== "test") {
