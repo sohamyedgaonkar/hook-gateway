@@ -123,11 +123,12 @@ connectorsRouter.post("/:provider/connect", (c) => {
   const verifier = b64u(randomBytes(32));
   pending.set(state, { userId: c.get("userId"), provider, verifier, expires: Date.now() + 10 * 60_000 });
   const url = new URL(spec.authUrl);
+  const requestedScopes = [...spec.scopes, ...spec.writeScopes];
   url.search = new URLSearchParams({
     response_type: "code",
     client_id: process.env[spec.clientIdEnv] ?? "",
     redirect_uri: redirectUri(),
-    scope: spec.scopes.join(" "),
+    scope: requestedScopes.join(" "),
     state,
     code_challenge: b64u(createHash("sha256").update(verifier).digest()),
     code_challenge_method: "S256",
@@ -186,7 +187,7 @@ connectorsCallbackRouter.get("/callback", async (c) => {
       access: t.access_token,
       refresh: t.refresh_token,
       expiresAt: Date.now() + (t.expires_in ?? 3600) * 1000,
-      scopes: (t.scope ?? PROVIDERS[p.provider].scopes.join(" ")).split(" "),
+      scopes: (t.scope ?? [...PROVIDERS[p.provider].scopes, ...PROVIDERS[p.provider].writeScopes].join(" ")).split(" "),
       cloudId,
     });
     return c.html("<p>Connected. You can return to Hook.</p>");
