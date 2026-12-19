@@ -192,6 +192,9 @@ export class GatewayDb {
         return { renewed: (res.rowCount ?? 0) > 0, expiresAt };
       } catch (err: any) {
         console.warn(`[GatewayDb] renewLease DB update notice: ${err.message}`);
+        if (!isTestMode()) {
+          return { renewed: false, expiresAt };
+        }
       }
     }
 
