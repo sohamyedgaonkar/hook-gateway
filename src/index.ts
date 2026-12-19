@@ -29,6 +29,8 @@ import { meRouter } from "./routes/me.js";
 import { memoryRouter } from "./routes/memory.js";
 import { connectorsCallbackRouter, connectorsRouter } from "./routes/connectors.js";
 import { skillsRouter } from "./routes/skills.js";
+import { learningRouter } from "./routes/learning.js";
+import { startLearningCron } from "./learning/distiller.js";
 import { browserRouter } from "./routes/browser.js";
 import { billingRouter } from "./routes/billing.js";
 import { runtimeRouter } from "./routes/runtime.js";
@@ -101,6 +103,8 @@ app.route("/connectors", connectorsCallbackRouter);
 app.route("/connectors", connectorsRouter);
 app.use("/skills/*", requireUserToken);
 app.route("/skills", skillsRouter);
+app.use("/learning/*", requireUserToken);
+app.route("/learning", learningRouter);
 app.use("/browser/*", requireUserToken);
 app.route("/browser", browserRouter);
 app.use("/billing/*", async (c, next) => (c.req.path === "/billing/webhook" ? next() : requireUserToken(c, next)));
@@ -131,9 +135,11 @@ if (isDirectExecution && process.env.NODE_ENV !== "test") {
   );
 
   attachRealtimeRelay(server as import("node:http").Server, app);
+  const learningCron = startLearningCron();
 
   const shutdown = () => {
     console.log("[HookGateway] Gracefully shutting down...");
+    clearInterval(learningCron);
     server.close();
     process.exit(0);
   };
