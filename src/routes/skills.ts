@@ -18,15 +18,24 @@ export const skillsRouter = new Hono<GatewayEnv>();
 skillsRouter.get("/library", async (c) => {
   const userId = c.get("userId");
   const allCreations = await listCreations(userId);
-  const mine = allCreations
-    .filter((x) => x.status === "saved")
-    .map((x) => ({ ...x.manifest, id: x.id, status: x.status, updatedAt: x.updatedAt }));
-  const drafts = allCreations
-    .filter((x) => x.status === "draft")
-    .map((x) => ({ ...x.manifest, id: x.id, status: x.status, updatedAt: x.updatedAt }));
-  const known = new Set([...CATALOG, ...mine].map((s) => s.name));
+  const serialize = (x: (typeof allCreations)[number]) => ({
+    ...x.manifest,
+    id: x.id,
+    status: x.status,
+    origin: x.origin ?? "user",
+    variables: x.variables ?? x.manifest.variables ?? [],
+    triggers: x.triggers ?? x.manifest.triggers ?? {},
+    occurrences: x.occurrences ?? 1,
+    confidence: x.confidence ?? 1.0,
+    muted: Boolean(x.muted),
+    updatedAt: x.updatedAt,
+  });
+  const mine = allCreations.filter((x) => x.status === "saved").map(serialize);
+  const learned = allCreations.filter((x) => x.status === "learned" || (x.origin === "learned" && x.status === "muted")).map(serialize);
+  const drafts = allCreations.filter((x) => x.status === "draft").map(serialize);
+  const known = new Set([...CATALOG, ...mine, ...learned].map((s) => s.name));
   const activations = (await listActivations(userId)).map((a) => ({ ...a, removed: !known.has(a.name) }));
-  return c.json({ skills: CATALOG.map((s) => ({ ...s, source: "catalog" })), custom: mine, drafts, activations });
+  return c.json({ skills: CATALOG.map((s) => ({ ...s, source: "catalog" })), custom: mine, learned, drafts, activations });
 });
 
 skillsRouter.get("/creations", async (c) => c.json({ creations: await listCreations(c.get("userId")) }));
