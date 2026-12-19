@@ -1,12 +1,22 @@
 import { GatewayDb } from "../db.js";
-import type { SkillManifest } from "./manifest.js";
+import type { SkillManifest, SkillTriggers, SkillVariable } from "./manifest.js";
 import { PgSkillStore } from "./pgSkillStore.js";
+
+export type CreationStatus = "draft" | "saved" | "learned" | "muted";
+export type CreationOrigin = "user" | "learned" | "imported";
 
 export interface Creation {
   id: string;
   manifest: SkillManifest;
-  status: "draft" | "saved";
+  status: CreationStatus;
   updatedAt: number;
+  origin?: CreationOrigin;
+  variables?: SkillVariable[];
+  triggers?: SkillTriggers;
+  occurrences?: number;
+  confidence?: number;
+  muted?: boolean;
+  lastOfferedAt?: number | null;
 }
 
 export interface ActivationItem {
@@ -20,6 +30,7 @@ export const MAX_CREATIONS = 25;
 export interface SkillStore {
   listCreations(userId: string): Promise<Creation[]>;
   getCreation(userId: string, id: string): Promise<Creation | undefined>;
+  getCreationByName(userId: string, name: string): Promise<Creation | undefined>;
   putCreation(userId: string, creation: Creation): Promise<Creation>;
   deleteCreation(userId: string, id: string): Promise<boolean>;
   listActivations(userId: string): Promise<ActivationItem[]>;
@@ -46,9 +57,26 @@ export class InMemorySkillStore implements SkillStore {
     return this.userMap(this.creations, userId).get(id);
   }
 
+  async getCreationByName(userId: string, name: string): Promise<Creation | undefined> {
+    for (const c of this.userMap(this.creations, userId).values()) {
+      if (c.manifest.name === name) return c;
+    }
+    return undefined;
+  }
+
   async putCreation(userId: string, creation: Creation): Promise<Creation> {
-    this.userMap(this.creations, userId).set(creation.id, creation);
-    return creation;
+    const normalized: Creation = {
+      ...creation,
+      origin: creation.origin ?? "user",
+      variables: creation.variables ?? creation.manifest.variables ?? [],
+      triggers: creation.triggers ?? creation.manifest.triggers,
+      occurrences: creation.occurrences ?? 1,
+      confidence: creation.confidence ?? 1.0,
+      muted: creation.muted ?? (creation.status === "muted"),
+      lastOfferedAt: creation.lastOfferedAt ?? null,
+    };
+    this.userMap(this.creations, userId).set(normalized.id, normalized);
+    return normalized;
   }
 
   async deleteCreation(userId: string, id: string): Promise<boolean> {
@@ -90,6 +118,7 @@ export const sharedSkillStore: SkillStore = createSharedSkillStore();
 
 export const listCreations = (userId: string) => sharedSkillStore.listCreations(userId);
 export const getCreation = (userId: string, id: string) => sharedSkillStore.getCreation(userId, id);
+export const getCreationByName = (userId: string, name: string) => sharedSkillStore.getCreationByName(userId, name);
 export const putCreation = (userId: string, c: Creation) => sharedSkillStore.putCreation(userId, c);
 export const deleteCreation = (userId: string, id: string) => sharedSkillStore.deleteCreation(userId, id);
 export const listActivations = (userId: string) => sharedSkillStore.listActivations(userId);
