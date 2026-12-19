@@ -15,6 +15,7 @@ export async function authMiddleware(c: Context<GatewayEnv>, next: Next) {
   if (
     c.req.path === "/health" ||
     c.req.path === "/app/config" ||
+    c.req.path.startsWith("/updates/") ||
     c.req.path === "/swagger" ||
     c.req.path === "/swagger/" ||
     c.req.path === "/docs" ||
