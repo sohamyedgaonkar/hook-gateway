@@ -43,8 +43,8 @@ const stubProvider: SpeechProvider = {
   },
 };
 
-const gemini = new GeminiSpeechProvider();
-export const realtimeDeps = { provider: (gemini.isConfigured() ? gemini : stubProvider) as SpeechProvider, now: () => Date.now() };
+// Unary Google TTS (gemini-*-tts) is disabled project-wide; spoken audio uses the Gemini Live WebSocket.
+export const realtimeDeps = { provider: stubProvider as SpeechProvider, now: () => Date.now() };
 
 /** Records relay time against its session when a realtime WebSocket closes. */
 export function finishRealtimeSession(id: string, seconds: number, used = true): void {
