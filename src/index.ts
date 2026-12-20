@@ -38,6 +38,7 @@ import { runtimeRouter } from "./routes/runtime.js";
 import { threadsRouter } from "./routes/threads.js";
 import { agentRunsRouter } from "./routes/agentRuns.js";
 import { swaggerRouter } from "./routes/swagger.js";
+import { websiteRouter } from "./routes/website.js";
 import type { GatewayEnv } from "./types.js";
 
 export const app = new Hono<GatewayEnv>();
@@ -115,6 +116,7 @@ app.route("/runtime", runtimeRouter);
 app.route("/", threadsRouter);
 app.route("/agent-runs", agentRunsRouter);
 app.route("/", swaggerRouter);
+app.route("/", websiteRouter);
 
 // Start HTTP server when executed directly as entrypoint (cross-platform / and \ paths)
 const entryPath = process.argv[1]?.replace(/\\/g, "/");
