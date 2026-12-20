@@ -30,8 +30,8 @@ export const MODEL_CATALOG: Record<AgentModel, CatalogModel> = {
   opus: { id: "claude-opus-5-5", provider: "anthropic", defaultReasoning: "medium" },
   sonnet: { id: "claude-sonnet-5-5", provider: "anthropic", defaultReasoning: "medium" },
   haiku: { id: "claude-haiku-5-5", provider: "anthropic", defaultReasoning: "medium" },
-  "gemini-pro": { id: process.env.HOOK_GEMINI_PRO_MODEL || "gemini-3.5-flash", provider: "gemini", defaultReasoning: "medium" },
-  "gemini-flash": { id: process.env.HOOK_GEMINI_FLASH_MODEL || "gemini-3.5-flash-lite", provider: "gemini", defaultReasoning: "medium" },
+  "gemini-pro": { id: process.env.HOOK_GEMINI_PRO_MODEL || "gemini-4-neon", provider: "gemini", defaultReasoning: "medium" },
+  "gemini-flash": { id: process.env.HOOK_GEMINI_FLASH_MODEL || "gemini-helium", provider: "gemini", defaultReasoning: "medium" },
 };
 
 const deepseek = process.env.HOOK_DEEPSEEK_MODEL || "deepseek/deepseek-v4.1-flash";
