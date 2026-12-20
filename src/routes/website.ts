@@ -32,6 +32,7 @@ for (const [route, file] of [
   ["/", "index.html"],
   ["/privacy", "privacy.html"],
   ["/terms", "terms.html"],
+  ["/googleb859412994160a56.html", "googleb859412994160a56.html"],
 ] as const) {
   websiteRouter.get(route, (c) => {
     const html = loadPage(file);
