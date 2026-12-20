@@ -1,0 +1,3801 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>Hook — Your Notch Just Got a Brain</title>
+  <meta name="description" content="Hook is an ambient AI companion that lives in your notch. Talk to it, show it your screen, hand it a job. Download Hook for Mac (.dmg) or Windows (.exe)." />
+  <meta name="theme-color" content="#0b2f20" />
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none'%3E%3Crect width='24' height='24' rx='6' fill='%230b2f20'/%3E%3Cpath d='M7.5 6.4V14.2C7.5 16.85 9.65 19 12.3 19C14.95 19 17.1 16.85 17.1 14.2V11.8' stroke='%23ffffff' stroke-width='2.3' stroke-linecap='round'/%3E%3Ccircle cx='17.1' cy='7.3' r='2.2' fill='%239fd8bf'/%3E%3C/svg%3E" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Anton&family=Caveat+Brush&family=Inter+Tight:wght@400;500;600;700;800;900&display=swap" rel="stylesheet" />
+
+  <style>
+    /* First rule: deep emerald studio backdrop immediately — zero white flash */
+    html, body {
+      background: #0b2f20 !important;
+      color: #ffffff;
+    }
+
+    *, *::before, *::after {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    :root {
+      --green-950: #072217;
+      --green-900: #0b2f20;
+      --green-800: #11402c;
+      --green-700: #1a5a40;
+      --mint: #cfeee0;
+      --mint-deep: #9fd8bf;
+      --cream: #f6f3ea;
+      --ink: #0d0f0e;
+      --ink-soft: #434c47;
+      --cobalt: #2563eb;
+      --coral: #f97316;
+      --violet: #7c3aed;
+      --rose: #e11d48;
+      --live: #22c55e;
+      --amber: #f59e0b;
+
+      --font-sans: "Inter Tight", system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      --font-script: "Caveat Brush", cursive;
+      --font-poster: "Anton", Impact, sans-serif;
+      --font-mono: "SF Mono", ui-monospace, Menlo, Consolas, monospace;
+
+      --ease-spring: cubic-bezier(0.2, 0.8, 0.2, 1);
+      --ease-overshoot: cubic-bezier(0.3, 1.45, 0.5, 1);
+      --ease-expo: cubic-bezier(0.16, 1, 0.3, 1);
+      --container: 1280px;
+      --gutter: 40px;
+    }
+
+    html {
+      scroll-behavior: smooth;
+      overflow-x: clip;
+    }
+
+    body {
+      font-family: var(--font-sans);
+      -webkit-font-smoothing: antialiased;
+      -moz-osx-font-smoothing: grayscale;
+      overflow-x: clip;
+      line-height: 1.45;
+    }
+
+    ::selection { background: #9fd8bf; color: #0b2f20; }
+    a { color: inherit; text-decoration: none; }
+    button { font-family: inherit; color: inherit; background: none; border: 0; cursor: pointer; }
+    :focus-visible { outline: 2.5px solid var(--cobalt); outline-offset: 3px; }
+
+    /* =====================================================================
+       ENTRANCE CHOREOGRAPHY (Laptop Portfolio §8 — fail-safe rest state)
+       ===================================================================== */
+    .anim-tag {
+      animation: tagDrop 0.72s var(--ease-overshoot) var(--d, 0.1s) both;
+    }
+    @keyframes tagDrop {
+      from { opacity: 0; transform: translateY(-38px) rotate(-4deg); }
+      to   { opacity: 1; transform: translateY(0) rotate(0); }
+    }
+
+    .anim-wordmark {
+      animation: wordRise 1.05s var(--ease-spring) 0.18s both;
+    }
+    @keyframes wordRise {
+      from { opacity: 0; transform: translateY(46px); clip-path: inset(100% 0 0 0); }
+      to   { opacity: 1; transform: translateY(0);    clip-path: inset(0 0 0 0); }
+    }
+
+    .anim-script {
+      animation: scriptWrite 0.9s cubic-bezier(0.5, 0, 0.3, 1) 0.72s both;
+    }
+    @keyframes scriptWrite {
+      from { opacity: 0; clip-path: inset(0 100% 0 0); }
+      to   { opacity: 1; clip-path: inset(0 0 0 0); }
+    }
+
+    .anim-laptop {
+      animation: laptopArrive 1.05s var(--ease-expo) 0.35s both;
+    }
+    @keyframes laptopArrive {
+      from { opacity: 0; transform: translateY(28px) scale(0.95); }
+      to   { opacity: 1; transform: translateY(0) scale(1); }
+    }
+
+    .anim-done {
+      animation: none !important;
+      opacity: 1 !important;
+      clip-path: none !important;
+    }
+
+    /* =====================================================================
+       TACTILE WHITE NAV TAGS (Laptop Portfolio hard-ledge style)
+       ===================================================================== */
+    .header {
+      position: fixed;
+      top: 0;
+      left: 0;
+      right: 0;
+      z-index: 90;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 14px 32px;
+      pointer-events: none;
+    }
+
+    .header-group {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      pointer-events: auto;
+    }
+
+    .tag {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      height: 38px;
+      padding: 0 18px;
+      background: #ffffff;
+      color: var(--ink);
+      font-size: 15.5px;
+      font-weight: 700;
+      letter-spacing: -0.02em;
+      white-space: nowrap;
+      border-radius: 3px;
+      box-shadow: 0 3px 0 rgba(0, 0, 0, 0.22), 0 7px 16px rgba(0, 0, 0, 0.2);
+      transition: transform 0.25s var(--ease-spring), box-shadow 0.25s var(--ease-spring), background 0.2s;
+    }
+
+    .tag:hover {
+      transform: translateY(-2px) rotate(-1.5deg);
+      box-shadow: 0 5px 0 rgba(0, 0, 0, 0.26), 0 12px 22px rgba(0, 0, 0, 0.24);
+    }
+
+    .tag:active { transform: translateY(1px); box-shadow: 0 1px 0 rgba(0, 0, 0, 0.24); }
+    .tag--brand { background: var(--ink); color: #ffffff; letter-spacing: 0.04em; text-transform: uppercase; font-size: 14px; }
+    .tag--mint { background: var(--mint); color: var(--green-900); }
+    .tag--cobalt { background: var(--cobalt); color: #ffffff; }
+
+    .tag-dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: var(--live);
+      box-shadow: 0 0 8px rgba(34, 197, 94, 0.75);
+    }
+
+    .burger {
+      display: none;
+      pointer-events: auto;
+      width: 42px;
+      height: 42px;
+      background: #ffffff;
+      color: var(--ink);
+      border-radius: 4px;
+      box-shadow: 0 3px 0 rgba(0, 0, 0, 0.24), 0 7px 16px rgba(0, 0, 0, 0.2);
+      place-items: center;
+      align-content: center;
+      gap: 5px;
+    }
+
+    .burger span {
+      display: block;
+      width: 18px;
+      height: 2px;
+      background: var(--ink);
+      border-radius: 2px;
+      transition: transform 0.24s var(--ease-spring), opacity 0.2s;
+    }
+    body.menu-open .burger span:nth-child(1) { transform: translateY(7px) rotate(45deg); }
+    body.menu-open .burger span:nth-child(2) { opacity: 0; }
+    body.menu-open .burger span:nth-child(3) { transform: translateY(-7px) rotate(-45deg); }
+
+    .mobile-drawer {
+      display: none;
+      position: fixed;
+      inset: 0;
+      z-index: 85;
+      background: rgba(11, 47, 32, 0.94);
+      backdrop-filter: blur(20px);
+      -webkit-backdrop-filter: blur(20px);
+      padding: 96px 24px 36px;
+      flex-direction: column;
+      justify-content: center;
+      gap: 14px;
+      opacity: 0;
+      visibility: hidden;
+      transition: opacity 0.25s ease, visibility 0.25s ease;
+    }
+    body.menu-open { overflow: hidden; }
+    body.menu-open .mobile-drawer { display: flex; opacity: 1; visibility: visible; }
+    .mobile-drawer .tag { width: 100%; height: 52px; font-size: 18px; }
+
+    /* =====================================================================
+       HERO — EMERALD → MINT STUDIO + LIVE ACTION MACBOOK THEATRE
+       ===================================================================== */
+    .hero-stage {
+      position: relative;
+      min-height: 100vh;
+      min-height: 100svh;
+      background: linear-gradient(180deg, #0b3322 0%, #14503a 42%, #59a886 78%, #a6dec5 100%);
+      overflow: hidden;
+      isolation: isolate;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      padding: 66px 28px 30px;
+    }
+
+    .hero-stage::before {
+      content: "";
+      position: absolute;
+      inset: 0;
+      background:
+        radial-gradient(ellipse 65% 45% at 50% 42%, rgba(207, 238, 224, 0.24), transparent 70%),
+        radial-gradient(circle 420px at 14% 24%, rgba(51, 128, 255, 0.16), transparent 70%),
+        radial-gradient(circle 400px at 86% 65%, rgba(249, 115, 22, 0.14), transparent 70%);
+      pointer-events: none;
+      z-index: 0;
+    }
+
+    .hero-wordmark-wrap {
+      position: relative;
+      z-index: 2;
+      max-width: 1380px;
+      width: 100%;
+      margin: 0 auto;
+      pointer-events: none;
+    }
+
+    .hero-wordmark {
+      display: block;
+      width: 100%;
+      height: auto;
+      overflow: visible;
+    }
+
+    .hero-script {
+      position: absolute;
+      left: 4%;
+      bottom: -6px;
+      font-family: var(--font-script);
+      font-size: clamp(28px, 4.3vw, 64px);
+      line-height: 0.96;
+      color: #ffffff;
+      transform: rotate(-6deg);
+      transform-origin: 0 50%;
+      text-shadow: 0 4px 18px rgba(7, 34, 23, 0.42);
+      z-index: 5;
+      pointer-events: none;
+    }
+
+    /* Hanging Swaying Lanyard ID Pass */
+    .lanyard {
+      position: absolute;
+      right: max(18px, 2.4vw);
+      top: -68px;
+      width: clamp(190px, 16vw, 250px);
+      aspect-ratio: 582 / 1030;
+      z-index: 12;
+      transform-origin: 49.5% 0;
+      animation: lanyardDrop 1.35s var(--ease-spring) 0.55s both, lanyardSway 3.4s ease-in-out 1.95s infinite alternate;
+      cursor: grab;
+    }
+
+    .lanyard.is-swinging {
+      animation: lanyardSwing 1.25s ease-out both, lanyardSway 3.4s ease-in-out 1.3s infinite alternate;
+    }
+
+    .lanyard img {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      object-fit: contain;
+      pointer-events: none;
+      filter: drop-shadow(0 16px 26px rgba(0, 0, 0, 0.28));
+    }
+
+    .lanyard-card {
+      position: absolute;
+      left: 29.55%;
+      top: 52.04%;
+      width: 40.89%;
+      height: 38.06%;
+      padding: 8% 7% 4%;
+      color: #141615;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      pointer-events: none;
+    }
+
+    .lanyard-card h4 { font-size: clamp(11px, 1.05vw, 15px); font-weight: 900; line-height: 0.92; letter-spacing: -0.03em; text-transform: uppercase; }
+    .lanyard-card .yr { font-size: clamp(7px, 0.55vw, 8.5px); font-weight: 800; color: var(--green-700); margin-top: 2px; }
+
+    .lanyard-emblem {
+      width: 46%;
+      aspect-ratio: 1;
+      margin: 4% auto;
+      border-radius: 8px;
+      background: linear-gradient(135deg, #2563eb 0%, #10b981 55%, #f59e0b 100%);
+      display: grid;
+      place-items: center;
+      box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.08);
+    }
+    .lanyard-emblem svg { width: 58%; height: 58%; }
+    .lanyard-rows { display: grid; gap: 2px; }
+    .lanyard-row {
+      display: flex;
+      justify-content: space-between;
+      gap: 4px;
+      font-size: clamp(5.5px, 0.42vw, 6.8px);
+      font-weight: 700;
+      padding: 2px 0;
+      border-bottom: 1px dotted #333;
+      text-transform: uppercase;
+      white-space: nowrap;
+    }
+
+    @keyframes lanyardDrop {
+      0%   { opacity: 0; transform: translateY(-100%) rotate(9deg); }
+      62%  { opacity: 1; transform: translateY(0) rotate(-3.2deg); }
+      82%  { transform: translateY(0) rotate(1.6deg); }
+      100% { opacity: 1; transform: translateY(0) rotate(0deg); }
+    }
+    @keyframes lanyardSway {
+      from { transform: rotate(-1.5deg); }
+      to   { transform: rotate(1.5deg); }
+    }
+    @keyframes lanyardSwing {
+      0%   { transform: rotate(0deg); }
+      22%  { transform: rotate(-7.5deg); }
+      52%  { transform: rotate(4.8deg); }
+      78%  { transform: rotate(-2.2deg); }
+      100% { transform: rotate(0deg); }
+    }
+
+    /* =====================================================================
+       CENTREPIECE: SILVER LAPTOP + LIVE WORKING DESKTOP ANIMATION ENGINE
+       ===================================================================== */
+    .laptop-theatre {
+      position: relative;
+      z-index: 4;
+      max-width: 1320px;
+      width: 100%;
+      margin: -34px auto 0;
+      display: grid;
+      grid-template-columns: 230px minmax(0, 1fr) 290px;
+      align-items: center;
+      gap: 20px;
+      perspective: 1400px;
+    }
+
+    .hero-side-left { display: flex; flex-direction: column; gap: 13px; z-index: 6; }
+    .hero-kicker { font-family: var(--font-mono); font-size: 11px; font-weight: 700; letter-spacing: 0.14em; text-transform: uppercase; color: var(--mint); display: inline-flex; align-items: center; gap: 7px; }
+    .live-pulse { width: 7px; height: 7px; border-radius: 50%; background: #4ade80; box-shadow: 0 0 0 0 rgba(74, 222, 128, 0.7); animation: livePing 1.8s infinite; }
+    @keyframes livePing {
+      0%   { box-shadow: 0 0 0 0 rgba(74, 222, 128, 0.75); }
+      70%  { box-shadow: 0 0 0 8px rgba(74, 222, 128, 0); }
+      100% { box-shadow: 0 0 0 0 rgba(74, 222, 128, 0); }
+    }
+
+    .hero-case-key { font-size: 20px; font-weight: 800; letter-spacing: -0.025em; color: #ffffff; }
+    .hero-case-desc { font-size: 15px; font-weight: 500; line-height: 1.44; color: rgba(255, 255, 255, 0.94); }
+    .hero-case-num { font-family: var(--font-mono); font-size: 12px; font-weight: 700; letter-spacing: 0.16em; color: rgba(255, 255, 255, 0.8); }
+    .hero-nav-arrows { display: flex; align-items: center; gap: 12px; margin-top: 2px; }
+
+    .round-arrow {
+      width: 48px;
+      height: 48px;
+      border-radius: 50%;
+      display: grid;
+      place-items: center;
+      border: 2px solid rgba(255, 255, 255, 0.92);
+      color: #ffffff;
+      transition: transform 0.25s var(--ease-spring), background 0.2s, color 0.2s;
+    }
+    .round-arrow:hover { transform: scale(1.09); background: rgba(255, 255, 255, 0.16); }
+    .round-arrow--filled { background: #ffffff; color: var(--green-800); border-color: #ffffff; box-shadow: 0 6px 18px rgba(0, 0, 0, 0.22); }
+    .round-arrow--filled:hover { background: var(--mint); color: var(--green-900); }
+
+    /* Real Silver Laptop Rig with smooth 3D pointer tilt & edge blend */
+    .laptop-rig {
+      position: relative;
+      width: 100%;
+      aspect-ratio: 16 / 9;
+      overflow: hidden;
+      transform-style: preserve-3d;
+      will-change: transform;
+      -webkit-mask-image:
+        linear-gradient(180deg, transparent 0%, #000 10%, #000 88%, transparent 100%),
+        linear-gradient(90deg, transparent 0%, #000 10%, #000 90%, transparent 100%);
+      -webkit-mask-composite: source-in;
+      mask-image:
+        linear-gradient(180deg, transparent 0%, #000 10%, #000 88%, transparent 100%),
+        linear-gradient(90deg, transparent 0%, #000 10%, #000 90%, transparent 100%);
+      mask-composite: intersect;
+    }
+
+    .laptop-plate {
+      position: absolute;
+      left: 0;
+      top: -13.02%;
+      width: 100%;
+      height: 118.06%;
+      object-fit: fill;
+      pointer-events: none;
+      user-select: none;
+    }
+
+    /* Exact MacBook Display Overlay */
+    .laptop-screen {
+      position: absolute;
+      left: 18.944%;
+      top: 12.679%;
+      width: 62.111%;
+      height: 74.654%;
+      border-radius: 3px;
+      overflow: hidden;
+      background: linear-gradient(135deg, #0f2557 0%, #2563eb 45%, #38bdf8 85%, #a7f3d0 100%);
+      transition: background 0.6s ease;
+      font-size: 11px;
+    }
+
+    .laptop-screen[data-theme="voice"]   { background: linear-gradient(135deg, #0d2255 0%, #2563eb 45%, #38bdf8 85%, #a7f3d0 100%); }
+    .laptop-screen[data-theme="guide"]   { background: linear-gradient(135deg, #064e3b 0%, #059669 48%, #34d399 86%, #fef08a 100%); }
+    .laptop-screen[data-theme="agents"]  { background: linear-gradient(135deg, #431407 0%, #ea580c 46%, #f59e0b 84%, #fde68a 100%); }
+    .laptop-screen[data-theme="browser"] { background: linear-gradient(135deg, #2e1065 0%, #7c3aed 48%, #ec4899 86%, #fbcfe8 100%); }
+    .laptop-screen[data-theme="draw"]    { background: linear-gradient(135deg, #3b0726 0%, #be123c 45%, #f43f5e 78%, #fed7aa 100%); }
+
+    .laptop-screen::after {
+      content: "";
+      position: absolute;
+      inset: 0;
+      background: linear-gradient(115deg, rgba(255, 255, 255, 0.13) 0%, rgba(255, 255, 255, 0) 38%);
+      pointer-events: none;
+      z-index: 25;
+    }
+
+    .screen-flash {
+      position: absolute;
+      inset: 0;
+      background: #ffffff;
+      opacity: 0;
+      pointer-events: none;
+      z-index: 28;
+      transition: opacity 0.2s ease-out;
+    }
+    .screen-flash.is-on { opacity: 0.42; }
+
+    /* macOS Menu Bar inside the silver laptop */
+    .mac-bar {
+      position: relative;
+      z-index: 18;
+      height: 18px;
+      padding: 0 9px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 8.5px;
+      font-weight: 500;
+      color: rgba(255, 255, 255, 0.94);
+      background: rgba(15, 18, 26, 0.36);
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+      letter-spacing: -0.01em;
+    }
+
+    .mac-bar-left, .mac-bar-right {
+      display: inline-flex;
+      align-items: center;
+      gap: 9px;
+    }
+    .mac-bar-left strong { font-weight: 800; }
+    .mac-bar-left span { opacity: 0.85; }
+    .mac-bar-right { gap: 7px; font-variant-numeric: tabular-nums; }
+
+    /* Dynamic Morphing Hook Notch Capsule */
+    .mac-notch {
+      position: absolute;
+      top: 0;
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 26;
+      background: #000000;
+      color: #ffffff;
+      border-radius: 0 0 12px 12px;
+      padding: 3px 12px 4px;
+      min-width: 136px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      font-size: 9px;
+      font-weight: 700;
+      border: 1px solid rgba(255, 255, 255, 0.16);
+      border-top: 0;
+      box-shadow: 0 8px 20px rgba(0, 0, 0, 0.5);
+      transition: min-width 0.4s var(--ease-spring), border-color 0.3s, box-shadow 0.3s;
+      white-space: nowrap;
+    }
+
+    .mac-notch[data-phase="listening"] { min-width: 170px; border-color: rgba(96, 165, 250, 0.85); box-shadow: 0 8px 22px rgba(37, 99, 235, 0.45); }
+    .mac-notch[data-phase="working"]   { min-width: 186px; border-color: rgba(251, 191, 36, 0.88); box-shadow: 0 8px 22px rgba(245, 158, 11, 0.38); }
+    .mac-notch[data-phase="done"]      { min-width: 178px; border-color: rgba(52, 211, 153, 0.9); box-shadow: 0 8px 24px rgba(16, 185, 129, 0.48); }
+
+    .notch-dot { width: 6px; height: 6px; border-radius: 50%; background: #4ade80; flex-shrink: 0; }
+    .mac-notch[data-phase="listening"] .notch-dot { background: #60a5fa; box-shadow: 0 0 8px #60a5fa; }
+    .mac-notch[data-phase="working"]   .notch-dot { background: #fbbf24; box-shadow: 0 0 8px #fbbf24; }
+    .mac-notch[data-phase="done"]      .notch-dot { background: #34d399; box-shadow: 0 0 10px #34d399; }
+
+    .notch-wave { display: inline-flex; align-items: center; gap: 2px; height: 9px; }
+    .notch-wave i { width: 1.8px; height: 100%; border-radius: 2px; background: #60a5fa; animation: waveBar 0.55s ease-in-out infinite alternate; }
+    .notch-wave i:nth-child(2) { animation-delay: 0.12s; background: #34d399; }
+    .notch-wave i:nth-child(3) { animation-delay: 0.24s; background: #fbbf24; }
+    .notch-wave i:nth-child(4) { animation-delay: 0.08s; background: #f472b6; }
+    @keyframes waveBar { 0% { transform: scaleY(0.25); } 100% { transform: scaleY(1); } }
+
+    /* Authentic macOS Frosted Glass Dock */
+    .mac-dock {
+      position: absolute;
+      bottom: 4px;
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 22;
+      display: flex;
+      align-items: center;
+      gap: 5px;
+      padding: 3px 6px;
+      border-radius: 9px;
+      background: rgba(255, 255, 255, 0.24);
+      border: 1px solid rgba(255, 255, 255, 0.34);
+      backdrop-filter: blur(16px);
+      -webkit-backdrop-filter: blur(16px);
+      box-shadow: 0 6px 16px rgba(0, 0, 0, 0.28);
+    }
+
+    .dock-app {
+      width: 17px;
+      height: 17px;
+      border-radius: 4.5px;
+      display: grid;
+      place-items: center;
+      font-size: 9px;
+      font-weight: 900;
+      color: #ffffff;
+      position: relative;
+      box-shadow: 0 2px 5px rgba(0, 0, 0, 0.28), inset 0 1px 0 rgba(255, 255, 255, 0.35);
+      transition: transform 0.25s var(--ease-spring);
+    }
+
+    .dock-app.is-open::after {
+      content: "";
+      position: absolute;
+      bottom: -3px;
+      width: 3px;
+      height: 3px;
+      border-radius: 50%;
+      background: #ffffff;
+    }
+
+    /* =====================================================================
+       5 PHOTOREALISTIC NATIVE MACOS APP SCENES INSIDE THE MACBOOK
+       ===================================================================== */
+    .scene-stage {
+      position: relative;
+      height: calc(100% - 18px);
+      padding: 10px 10px 28px;
+      overflow: hidden;
+    }
+
+    .scene {
+      position: absolute;
+      inset: 10px 10px 28px;
+      display: none;
+      flex-direction: column;
+      gap: 6px;
+      opacity: 0;
+      transition: opacity 0.3s ease;
+    }
+
+    .scene.is-active {
+      display: flex;
+      opacity: 1;
+    }
+
+    .win-lights { display: inline-flex; gap: 4px; align-items: center; flex-shrink: 0; }
+    .win-lights i { width: 6.5px; height: 6.5px; border-radius: 50%; display: block; }
+    .win-lights i:nth-child(1) { background: #ff5f57; border: 0.5px solid #e0443e; }
+    .win-lights i:nth-child(2) { background: #febc2e; border: 0.5px solid #d89e24; }
+    .win-lights i:nth-child(3) { background: #28c840; border: 0.5px solid #1aab29; }
+
+    /* Real macOS Floating Spoken Subtitle Pill */
+    .hook-caption-pill {
+      position: absolute;
+      top: 1px;
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 24;
+      padding: 2.5px 9px;
+      border-radius: 999px;
+      background: rgba(12, 13, 16, 0.92);
+      border: 1px solid rgba(255, 255, 255, 0.18);
+      color: #ffffff;
+      font-size: 8.2px;
+      font-weight: 600;
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      box-shadow: 0 6px 14px rgba(0, 0, 0, 0.38);
+      white-space: nowrap;
+      max-width: 92%;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .cap-badge {
+      font-family: var(--font-mono);
+      font-size: 7px;
+      font-weight: 800;
+      padding: 1.5px 5px;
+      border-radius: 999px;
+      background: #2563eb;
+      color: #ffffff;
+    }
+    .cap-badge--hook { background: #22c55e; color: #052e16; }
+
+    /* ---------- SCENE 0: REAL APPLE MAIL + APPLE CALENDAR (LIGHT MACOS) ---------- */
+    .s0-windows {
+      flex: 1;
+      display: grid;
+      grid-template-columns: 1.55fr 1fr;
+      gap: 7px;
+      padding-top: 23px;
+      min-height: 0;
+    }
+
+    .apple-mail {
+      background: #ffffff;
+      color: #111827;
+      border-radius: 9px;
+      box-shadow: 0 14px 32px rgba(0, 0, 0, 0.32), 0 0 0 0.5px rgba(0, 0, 0, 0.18);
+      display: grid;
+      grid-template-columns: 58px 96px 1fr;
+      overflow: hidden;
+      min-height: 0;
+    }
+
+    .mail-sidebar {
+      background: #f1f3f5;
+      border-right: 1px solid #e5e7eb;
+      padding: 7px 6px;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      font-size: 7.5px;
+      color: #4b5563;
+      font-weight: 600;
+    }
+
+    .mail-sb-item {
+      padding: 3px 5px;
+      border-radius: 4px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+    .mail-sb-item.is-sel { background: #dbeafe; color: #1d4ed8; font-weight: 800; }
+
+    .mail-list {
+      border-right: 1px solid #e5e7eb;
+      background: #fafafa;
+      padding: 5px;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      overflow: hidden;
+    }
+
+    .mail-list-hdr {
+      font-size: 8px;
+      font-weight: 800;
+      color: #111827;
+      padding: 2px 3px 3px;
+      border-bottom: 1px solid #e5e7eb;
+    }
+
+    .m-thread {
+      padding: 5px 5px;
+      border-radius: 5px;
+      background: #ffffff;
+      border: 1px solid #e5e7eb;
+      font-size: 7.5px;
+      line-height: 1.25;
+      transition: all 0.3s;
+    }
+    .m-thread.is-sel { background: #2563eb; color: #ffffff; border-color: #2563eb; }
+    .m-thread.is-sel small { color: rgba(255, 255, 255, 0.8); }
+    .m-thread-top { display: flex; align-items: center; justify-content: space-between; font-weight: 800; }
+    .m-dot { width: 5px; height: 5px; border-radius: 50%; background: #2563eb; flex-shrink: 0; transition: background 0.3s; }
+    .m-thread.is-sel .m-dot { background: #93c5fd; }
+    .m-thread.is-replied .m-dot { background: #22c55e; }
+    .m-thread small { display: block; color: #6b7280; font-size: 6.8px; margin-top: 1px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+    .mail-compose {
+      background: #ffffff;
+      display: flex;
+      flex-direction: column;
+      min-width: 0;
+    }
+
+    .mail-toolbar {
+      height: 20px;
+      border-bottom: 1px solid #e5e7eb;
+      padding: 0 7px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 7.5px;
+      color: #6b7280;
+      background: #f9fafb;
+    }
+
+    .mail-status-chip {
+      font-size: 6.8px;
+      font-weight: 800;
+      padding: 1.5px 5px;
+      border-radius: 999px;
+      background: #e5e7eb;
+      color: #374151;
+      transition: all 0.3s;
+    }
+    .mail-status-chip.is-typing { background: #dbeafe; color: #1d4ed8; }
+    .mail-status-chip.is-ready  { background: #dcfce7; color: #15803d; }
+
+    .mail-body {
+      padding: 7px 8px;
+      font-size: 7.8px;
+      line-height: 1.4;
+      color: #1f2937;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      flex: 1;
+    }
+    .mail-field { font-size: 7px; color: #6b7280; border-bottom: 1px solid #f3f4f6; padding-bottom: 2px; }
+    .mail-field b { color: #111827; }
+    .mail-typed {
+      font-size: 7.6px;
+      color: #111827;
+      background: #f8fafc;
+      border: 1px solid #e2e8f0;
+      border-radius: 5px;
+      padding: 5px 6px;
+      flex: 1;
+      min-height: 44px;
+    }
+
+    /* Real Apple Calendar Window */
+    .apple-cal {
+      background: #ffffff;
+      color: #111827;
+      border-radius: 9px;
+      box-shadow: 0 14px 32px rgba(0, 0, 0, 0.32), 0 0 0 0.5px rgba(0, 0, 0, 0.18);
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+    }
+
+    .cal-hdr {
+      height: 22px;
+      background: #f9fafb;
+      border-bottom: 1px solid #e5e7eb;
+      padding: 0 7px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 8px;
+      font-weight: 800;
+    }
+    .cal-hdr span.cal-red { color: #ef4444; font-size: 7.5px; }
+
+    .cal-grid {
+      flex: 1;
+      padding: 4px 6px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      position: relative;
+    }
+
+    .cal-hr {
+      display: grid;
+      grid-template-columns: 24px 1fr;
+      align-items: start;
+      gap: 4px;
+      border-top: 1px solid #f1f5f9;
+      padding-top: 2px;
+      font-size: 6.5px;
+      color: #9ca3af;
+      font-weight: 700;
+      flex: 1;
+    }
+
+    .cal-ev {
+      border-radius: 4px;
+      padding: 2.5px 5px;
+      font-size: 7px;
+      font-weight: 700;
+      line-height: 1.2;
+    }
+    .cal-ev--blue { background: #dbeafe; color: #1e40af; border-left: 2.5px solid #2563eb; }
+    .cal-ev--gray { background: #f3f4f6; color: #374151; border-left: 2.5px solid #9ca3af; }
+    .cal-ev--booked {
+      background: #dcfce7;
+      color: #14532d;
+      border-left: 2.5px solid #16a34a;
+      opacity: 0;
+      transform: scale(0.88) translateY(4px);
+      transition: all 0.45s var(--ease-overshoot);
+    }
+    .cal-ev--booked.is-in { opacity: 1; transform: scale(1) translateY(0); }
+
+    .cal-now-line {
+      position: absolute;
+      left: 28px;
+      right: 6px;
+      top: 41%;
+      height: 1.5px;
+      background: #ef4444;
+    }
+    .cal-now-line::before {
+      content: "";
+      position: absolute;
+      left: -3px;
+      top: -2px;
+      width: 5px;
+      height: 5px;
+      border-radius: 50%;
+      background: #ef4444;
+    }
+
+    /* ---------- SCENE 1: REAL APPLE KEYNOTE (DARK PRO STUDIO) + FLYING POINTER ---------- */
+    .keynote-win {
+      flex: 1;
+      margin-top: 23px;
+      background: #1e1e22;
+      color: #ffffff;
+      border-radius: 9px;
+      box-shadow: 0 16px 36px rgba(0, 0, 0, 0.45), 0 0 0 0.5px rgba(255, 255, 255, 0.16);
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+      position: relative;
+    }
+
+    .kn-toolbar {
+      height: 24px;
+      background: #2b2b30;
+      border-bottom: 1px solid #3a3a40;
+      padding: 0 8px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 7.5px;
+    }
+
+    .kn-tools { display: flex; align-items: center; gap: 4px; }
+    .kn-btn {
+      padding: 2.5px 6px;
+      border-radius: 4px;
+      background: rgba(255, 255, 255, 0.08);
+      color: #e5e7eb;
+      font-weight: 700;
+      font-size: 7.2px;
+      transition: all 0.25s;
+    }
+    .kn-btn--target.is-lit {
+      background: #2563eb;
+      color: #ffffff;
+      box-shadow: 0 0 0 2.5px rgba(96, 165, 250, 0.7), 0 0 16px rgba(59, 130, 246, 0.9);
+    }
+    .kn-btn--target.is-clicked {
+      background: #16a34a;
+      color: #ffffff;
+      box-shadow: 0 0 0 3px rgba(74, 222, 128, 0.65);
+    }
+
+    .kn-workspace {
+      flex: 1;
+      display: grid;
+      grid-template-columns: 58px 1fr 78px;
+      min-height: 0;
+    }
+
+    .kn-thumbs {
+      background: #242428;
+      border-right: 1px solid #35353b;
+      padding: 6px;
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+    }
+
+    .kn-thumb {
+      aspect-ratio: 16 / 9;
+      border-radius: 3px;
+      background: #111827;
+      border: 1.5px solid transparent;
+      padding: 3px;
+      font-size: 5.5px;
+      font-weight: 800;
+      color: #9ca3af;
+    }
+    .kn-thumb.is-cur { border-color: #3b82f6; background: linear-gradient(135deg, #0b2f20, #166534); color: #ffffff; }
+
+    .kn-canvas-area {
+      background: #141417;
+      padding: 10px 12px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      position: relative;
+    }
+
+    .kn-slide {
+      width: 100%;
+      aspect-ratio: 16 / 10;
+      border-radius: 4px;
+      background: linear-gradient(135deg, #f8fafc 0%, #e2e8f0 100%);
+      color: #0f172a;
+      padding: 10px 12px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      box-shadow: 0 10px 24px rgba(0, 0, 0, 0.5);
+    }
+
+    .kn-bars { display: flex; align-items: flex-end; gap: 5px; height: 34px; }
+    .kn-bars i { flex: 1; border-radius: 2px 2px 0 0; display: block; background: #cbd5e1; }
+    .kn-bars i:nth-child(4) { background: #2563eb; }
+    .kn-bars i:nth-child(5) { background: #10b981; }
+
+    .kn-inspector {
+      background: #252529;
+      border-left: 1px solid #35353b;
+      padding: 6px;
+      font-size: 6.8px;
+      color: #9ca3af;
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+    }
+    .kn-insp-row { display: flex; justify-content: space-between; padding: 3px 4px; background: #1c1c20; border-radius: 3px; color: #e5e7eb; font-weight: 700; }
+
+    /* Authentic macOS Export Sheet dropping from Keynote title bar */
+    .kn-sheet {
+      position: absolute;
+      top: 24px;
+      left: 50%;
+      transform: translate(-50%, -110%);
+      width: 210px;
+      background: #2c2c32;
+      border: 1px solid rgba(255, 255, 255, 0.18);
+      border-top: 0;
+      border-radius: 0 0 8px 8px;
+      padding: 8px 10px;
+      box-shadow: 0 16px 32px rgba(0, 0, 0, 0.55);
+      z-index: 15;
+      transition: transform 0.4s var(--ease-expo);
+      font-size: 8px;
+    }
+    .kn-sheet.is-open { transform: translate(-50%, 0); }
+    .kn-prog { height: 4px; border-radius: 999px; background: rgba(255, 255, 255, 0.14); overflow: hidden; margin-top: 5px; }
+    .kn-prog-fill { height: 100%; width: 0%; background: linear-gradient(90deg, #3b82f6, #22c55e); transition: width 1.1s var(--ease-expo); }
+    .kn-prog-fill.is-full { width: 100%; }
+
+    .hook-cursor {
+      position: absolute;
+      left: 26%;
+      top: 64%;
+      z-index: 22;
+      pointer-events: none;
+      display: flex;
+      align-items: flex-start;
+      gap: 3px;
+      transition: left 0.9s var(--ease-expo), top 0.9s var(--ease-expo), transform 0.2s;
+    }
+    .hook-cursor.is-at-target { left: 82%; top: 4%; }
+    .hook-cursor.is-clicking  { transform: scale(0.84); }
+    .hook-cursor-tag {
+      margin-top: 10px;
+      padding: 2px 7px;
+      border-radius: 999px;
+      background: #2563eb;
+      color: #ffffff;
+      font-size: 7.5px;
+      font-weight: 800;
+      white-space: nowrap;
+      box-shadow: 0 5px 12px rgba(0, 0, 0, 0.45);
+    }
+    .click-ripple {
+      position: absolute;
+      left: 84%;
+      top: 6%;
+      width: 24px;
+      height: 24px;
+      border-radius: 50%;
+      border: 2px solid #4ade80;
+      transform: translate(-50%, -50%) scale(0.2);
+      opacity: 0;
+      pointer-events: none;
+      z-index: 21;
+    }
+    .click-ripple.is-pop { animation: ripplePop 0.65s ease-out forwards; }
+    @keyframes ripplePop { 0% { opacity: 1; transform: translate(-50%, -50%) scale(0.25); } 100% { opacity: 0; transform: translate(-50%, -50%) scale(2.1); } }
+
+    /* ---------- SCENE 2: REAL LINEAR WORKSPACE + FLOATING HOOK NOTCH APPROVAL ---------- */
+    .linear-win {
+      flex: 1;
+      margin-top: 16px;
+      background: #0f1013;
+      color: #f3f4f6;
+      border-radius: 9px;
+      box-shadow: 0 16px 36px rgba(0, 0, 0, 0.48), 0 0 0 0.5px rgba(255, 255, 255, 0.14);
+      display: grid;
+      grid-template-columns: 82px 1fr;
+      overflow: hidden;
+      position: relative;
+    }
+
+    .lin-sb {
+      background: #16171b;
+      border-right: 1px solid #24252b;
+      padding: 7px 6px;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      font-size: 7.5px;
+      color: #9ca3af;
+    }
+    .lin-ws { font-weight: 800; color: #ffffff; margin: 4px 0 3px; display: flex; align-items: center; gap: 4px; }
+    .lin-nav { padding: 3px 5px; border-radius: 4px; font-weight: 600; }
+    .lin-nav.is-on { background: #262830; color: #ffffff; }
+
+    .lin-main {
+      padding: 7px 9px;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+    .lin-hdr {
+      display: flex;
+      justify-content: space-between;
+      font-size: 8px;
+      font-weight: 800;
+      padding-bottom: 4px;
+      border-bottom: 1px solid #22232a;
+      color: #e5e7eb;
+    }
+
+    .lin-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+      padding: 5px 7px;
+      border-radius: 5px;
+      background: #16171c;
+      border: 1px solid #23242c;
+      font-size: 7.8px;
+      transition: all 0.3s;
+    }
+    .lin-row.is-active { border-color: rgba(251, 191, 36, 0.7); background: rgba(245, 158, 11, 0.12); }
+    .lin-row.is-done   { border-color: rgba(52, 211, 153, 0.45); background: rgba(16, 185, 129, 0.1); }
+    .lin-id { font-family: var(--font-mono); font-size: 7px; color: #6b7280; margin-right: 4px; }
+    .lin-st { font-size: 7px; font-weight: 800; padding: 1.5px 6px; border-radius: 999px; background: #262830; color: #9ca3af; white-space: nowrap; }
+    .lin-row.is-active .lin-st { background: rgba(245, 158, 11, 0.28); color: #fcd34d; }
+    .lin-row.is-done .lin-st   { background: rgba(34, 197, 94, 0.24); color: #4ade80; }
+
+    /* Authentic Hook Notch Approval Popover hovering cleanly over bottom of Linear */
+    .notch-approve-pop {
+      position: absolute;
+      bottom: 8px;
+      left: 50%;
+      transform: translate(-50%, 140%);
+      width: 268px;
+      background: rgba(24, 24, 28, 0.97);
+      border: 1.5px solid rgba(251, 191, 36, 0.88);
+      border-radius: 11px;
+      padding: 8px 10px;
+      box-shadow: 0 18px 38px rgba(0, 0, 0, 0.65);
+      z-index: 20;
+      transition: transform 0.45s var(--ease-overshoot), border-color 0.3s;
+    }
+    .notch-approve-pop.is-open { transform: translate(-50%, 0); }
+    .notch-approve-pop.is-approved { border-color: #22c55e; }
+    .approve-btn {
+      padding: 4px 10px;
+      border-radius: 6px;
+      background: #22c55e;
+      color: #052e16;
+      font-size: 8px;
+      font-weight: 800;
+      cursor: pointer;
+      white-space: nowrap;
+      box-shadow: 0 3px 10px rgba(34, 197, 94, 0.4);
+    }
+    .approve-btn:hover { filter: brightness(1.08); }
+
+    /* ---------- SCENE 3: REAL ARC BROWSER (GOOGLE FLIGHTS) + APPLE NOTES ---------- */
+    .s3-windows {
+      flex: 1;
+      display: grid;
+      grid-template-columns: 1.6fr 1fr;
+      gap: 7px;
+      padding-top: 23px;
+      min-height: 0;
+    }
+
+    .arc-win {
+      background: #5b21b6;
+      border-radius: 9px;
+      padding: 4px;
+      display: grid;
+      grid-template-columns: 64px 1fr;
+      gap: 4px;
+      box-shadow: 0 16px 34px rgba(0, 0, 0, 0.38);
+      overflow: hidden;
+      position: relative;
+    }
+
+    .arc-sb {
+      padding: 4px 3px;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      color: rgba(255, 255, 255, 0.85);
+      font-size: 7px;
+      font-weight: 700;
+    }
+    .arc-url {
+      background: rgba(255, 255, 255, 0.16);
+      border-radius: 5px;
+      padding: 3px 5px;
+      font-size: 6.5px;
+      color: #ffffff;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .arc-tab {
+      padding: 3.5px 5px;
+      border-radius: 5px;
+      background: rgba(255, 255, 255, 0.08);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      transition: all 0.25s;
+    }
+    .arc-tab.is-on { background: #ffffff; color: #4c1d95; font-weight: 800; }
+
+    .arc-page {
+      background: #ffffff;
+      color: #111827;
+      border-radius: 6px;
+      padding: 7px 8px;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      position: relative;
+      overflow: hidden;
+    }
+    .gf-head { display: flex; justify-content: space-between; align-items: center; font-size: 8px; font-weight: 800; color: #1f2937; padding-bottom: 3px; border-bottom: 1px solid #e5e7eb; }
+    .gf-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 4.5px 6px;
+      border-radius: 6px;
+      border: 1px solid #e5e7eb;
+      font-size: 7.5px;
+      transition: all 0.35s;
+    }
+    .gf-row small { display: block; color: #6b7280; font-size: 6.5px; }
+    .gf-row strong { font-size: 8.5px; font-weight: 900; color: #111827; }
+    .gf-row.is-winner {
+      background: #ecfdf5;
+      border-color: #10b981;
+      box-shadow: 0 0 0 1.5px rgba(16, 185, 129, 0.35);
+      transform: scale(1.015);
+    }
+    .gf-row.is-winner strong { color: #047857; }
+
+    .scan-beam {
+      position: absolute;
+      left: 0;
+      right: 0;
+      height: 2px;
+      background: linear-gradient(90deg, transparent, #7c3aed, #a855f7, transparent);
+      box-shadow: 0 0 10px #a855f7;
+      top: 22%;
+      opacity: 0;
+      pointer-events: none;
+    }
+    .scan-beam.is-scanning { animation: beamSweep 1.3s ease-in-out infinite; opacity: 1; }
+    @keyframes beamSweep { 0% { top: 24%; } 50% { top: 86%; } 100% { top: 24%; } }
+
+    /* Authentic Apple Notes (Warm Cream Paper + Yellow Accent) */
+    .apple-notes {
+      background: #fffdf7;
+      color: #1c1917;
+      border-radius: 9px;
+      box-shadow: 0 16px 34px rgba(0, 0, 0, 0.35), 0 0 0 0.5px rgba(0, 0, 0, 0.16);
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+    }
+    .notes-bar {
+      height: 20px;
+      background: #fef9c3;
+      border-bottom: 1px solid #fde047;
+      padding: 0 7px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 7.5px;
+      font-weight: 800;
+      color: #854d0e;
+    }
+    .notes-body {
+      padding: 8px 9px;
+      font-size: 7.8px;
+      line-height: 1.45;
+      flex: 1;
+    }
+    .notes-body h5 { font-size: 10px; font-weight: 900; margin-bottom: 4px; color: #1c1917; }
+    .notes-entry {
+      padding: 5px 6px;
+      border-radius: 5px;
+      background: #fef3c7;
+      border-left: 2.5px solid #d97706;
+      font-size: 7.4px;
+      opacity: 0.2;
+      transform: translateY(6px);
+      transition: all 0.5s var(--ease-overshoot);
+    }
+    .notes-entry.is-in { opacity: 1; transform: translateY(0); }
+
+    /* ---------- SCENE 4: REAL EXPLAIN-ON-SCREEN TRANSLUCENT PAPER + LIT 3D ENGINE ---------- */
+    .s4-paper {
+      flex: 1;
+      margin-top: 14px;
+      border-radius: 10px;
+      background: rgba(17, 20, 29, 0.9);
+      border: 1px solid rgba(255, 255, 255, 0.22);
+      box-shadow: 0 18px 40px rgba(0, 0, 0, 0.5);
+      position: relative;
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+      cursor: grab;
+    }
+    .s4-paper:active { cursor: grabbing; }
+    .s4-paper-bar {
+      height: 20px;
+      padding: 0 8px;
+      background: rgba(255, 255, 255, 0.06);
+      border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 7.8px;
+      font-weight: 700;
+      color: rgba(255, 255, 255, 0.85);
+    }
+    .s4-canvas { width: 100%; flex: 1; display: block; min-height: 0; }
+    .s4-caption {
+      position: absolute;
+      left: 8px;
+      right: 8px;
+      bottom: 7px;
+      padding: 4px 9px;
+      border-radius: 7px;
+      background: rgba(0, 0, 0, 0.78);
+      border: 1px solid rgba(255, 255, 255, 0.18);
+      font-size: 8.5px;
+      font-weight: 600;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      pointer-events: none;
+    }
+
+    /* Punched Paper Ticket Card (swings in like a hung tag on each switch!) */
+    .ticket {
+      position: relative;
+      background: #ffffff;
+      color: var(--ink);
+      border-radius: 4px;
+      padding: 26px 30px 22px 34px;
+      box-shadow: 0 18px 42px rgba(7, 34, 23, 0.34);
+      transform: rotate(1.2deg);
+      transform-origin: 50% 0;
+      transition: transform 0.35s var(--ease-spring);
+      z-index: 6;
+    }
+    .ticket:hover { transform: rotate(0deg) translateY(-3px); }
+    .ticket.is-flipping { animation: ticketDrop 0.62s var(--ease-overshoot) both; }
+    @keyframes ticketDrop {
+      0%   { opacity: 0.3; transform: translateY(-24px) rotate(-5deg); }
+      65%  { opacity: 1;   transform: translateY(4px) rotate(2deg); }
+      100% { opacity: 1;   transform: translateY(0) rotate(1.2deg); }
+    }
+
+    .ticket-hole {
+      position: absolute;
+      width: 18px;
+      height: 18px;
+      border-radius: 50%;
+      background: var(--green-800);
+      box-shadow: inset 0 2px 3px rgba(0, 0, 0, 0.35);
+    }
+    .ticket-hole--tl { top: 10px; left: 10px; }
+    .ticket-hole--tr { top: 10px; right: 10px; }
+    .ticket-hole--bl { bottom: 10px; left: 10px; }
+    .ticket-hole--br { bottom: 10px; right: 10px; }
+
+    .ticket h2 { font-family: var(--font-poster); font-size: 40px; line-height: 0.96; letter-spacing: -0.01em; text-transform: uppercase; color: var(--ink); margin-bottom: 10px; }
+    .ticket-rows { display: grid; gap: 2px; }
+    .ticket-row { display: flex; justify-content: space-between; align-items: center; font-size: 11px; font-weight: 800; letter-spacing: 0.03em; text-transform: uppercase; padding: 5px 0 4px; border-bottom: 1.5px dotted #2a2a2a; }
+    .ticket-row span { color: #5b6660; font-weight: 700; }
+
+    /* Hero Bottom Bar + Auto-Progressing Mode Chips */
+    .hero-bottom-bar {
+      position: relative;
+      z-index: 6;
+      max-width: 1280px;
+      width: 100%;
+      margin: 18px auto 0;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 18px;
+      flex-wrap: wrap;
+    }
+
+    .hero-cta-row { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+
+    .cta-btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 9px;
+      height: 48px;
+      padding: 0 24px;
+      border-radius: 5px;
+      font-size: 15.5px;
+      font-weight: 800;
+      letter-spacing: -0.02em;
+      white-space: nowrap;
+      transition: transform 0.25s var(--ease-spring), box-shadow 0.25s var(--ease-spring), background 0.2s;
+    }
+
+    .cta-btn--white { background: #ffffff; color: var(--ink); box-shadow: 0 4px 0 rgba(7, 34, 23, 0.4), 0 10px 24px rgba(7, 34, 23, 0.25); }
+    .cta-btn--white:hover { transform: translateY(-2px) rotate(-1deg); background: var(--cream); }
+    .cta-btn--dark { background: var(--green-950); color: #ffffff; border: 1.5px solid rgba(255, 255, 255, 0.35); box-shadow: 0 4px 0 rgba(0, 0, 0, 0.35); }
+    .cta-btn--dark:hover { transform: translateY(-2px) rotate(1deg); background: #0d3a27; }
+    .cta-btn--cobalt { background: var(--cobalt); color: #ffffff; box-shadow: 0 4px 0 #1e40af, 0 10px 24px rgba(37, 99, 235, 0.28); }
+    .cta-btn--cobalt:hover { transform: translateY(-2px) rotate(-1deg); background: #1d4ed8; }
+    .cta-btn--mint { background: var(--mint); color: var(--green-950); box-shadow: 0 4px 0 #072217; }
+    .cta-btn--mint:hover { transform: translateY(-2px) rotate(1deg); background: #ffffff; }
+
+    .hero-mode-pills { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+
+    .mode-chip {
+      position: relative;
+      overflow: hidden;
+      height: 36px;
+      padding: 0 15px;
+      border-radius: 999px;
+      background: rgba(11, 47, 32, 0.38);
+      border: 1.5px solid rgba(255, 255, 255, 0.45);
+      color: #ffffff;
+      font-size: 13px;
+      font-weight: 700;
+      transition: all 0.22s var(--ease-spring);
+    }
+
+    .mode-chip:hover { background: rgba(255, 255, 255, 0.25); }
+    .mode-chip.is-active {
+      background: #ffffff;
+      color: var(--green-900);
+      border-color: #ffffff;
+      box-shadow: 0 3px 0 rgba(7, 34, 23, 0.28);
+    }
+
+    .mode-chip-bar {
+      position: absolute;
+      left: 0;
+      bottom: 0;
+      height: 3px;
+      width: 0%;
+      background: var(--cobalt);
+    }
+    .mode-chip.is-active .mode-chip-bar {
+      animation: chipProgress 7.2s linear forwards;
+    }
+    @keyframes chipProgress { from { width: 0%; } to { width: 100%; } }
+
+    /* =====================================================================
+       SECTION 1 — WARM CREAM PAPER PITCH
+       ===================================================================== */
+    .section-cream {
+      background: var(--cream);
+      color: var(--ink);
+      padding: 108px var(--gutter);
+      position: relative;
+      z-index: 5;
+      border-top: 3px solid var(--ink);
+    }
+
+    .section-inner { max-width: var(--container); width: 100%; min-width: 0; margin: 0 auto; }
+    .section-head { display: flex; align-items: flex-end; justify-content: space-between; gap: 28px; margin-bottom: 52px; flex-wrap: wrap; }
+    .eyebrow { display: inline-flex; align-items: center; gap: 9px; font-family: var(--font-mono); font-size: 11.5px; font-weight: 700; letter-spacing: 0.16em; text-transform: uppercase; margin-bottom: 12px; color: var(--green-700); }
+    .poster-title { font-family: var(--font-poster); font-size: clamp(40px, 5.2vw, 72px); line-height: 0.96; letter-spacing: -0.01em; text-transform: uppercase; }
+    .script-accent { font-family: var(--font-script); font-size: clamp(26px, 2.8vw, 40px); color: var(--cobalt); display: inline-block; transform: rotate(-3deg); margin-left: 8px; text-transform: none; }
+    .section-sub { max-width: 440px; font-size: 16.5px; font-weight: 500; line-height: 1.55; color: var(--ink-soft); }
+
+    .compare-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 22px; }
+    .pitch-card {
+      background: #ffffff;
+      border: 2px solid var(--ink);
+      border-radius: 14px;
+      padding: 28px 26px;
+      box-shadow: 0 6px 0 var(--ink);
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      gap: 18px;
+      transition: transform 0.28s var(--ease-spring), box-shadow 0.28s var(--ease-spring);
+    }
+    .pitch-card:hover { transform: translateY(-4px) rotate(-0.8deg); box-shadow: 0 10px 0 var(--ink); }
+    .pitch-ribbon { display: inline-flex; align-items: center; gap: 8px; padding: 5px 12px; border-radius: 999px; font-size: 12px; font-weight: 800; letter-spacing: 0.04em; text-transform: uppercase; width: fit-content; }
+    .pitch-ribbon--blue  { background: #dbeafe; color: #1d4ed8; }
+    .pitch-ribbon--green { background: #d1fae5; color: #047857; }
+    .pitch-ribbon--coral { background: #ffedd5; color: #c2410c; }
+    .pitch-old { font-size: 15px; font-weight: 600; color: #8a948e; text-decoration: line-through; }
+    .pitch-new { font-size: 24px; font-weight: 800; line-height: 1.18; letter-spacing: -0.03em; color: var(--ink); }
+    .pitch-body { font-size: 15px; line-height: 1.5; color: var(--ink-soft); }
+
+    /* =====================================================================
+       SECTION 2 — FIVE SUPERPOWERS (EMERALD STUDIO + VIDEO CARDS)
+       ===================================================================== */
+    .section-emerald {
+      background: linear-gradient(180deg, #0b2f20 0%, #11402c 55%, #0b2f20 100%);
+      color: #ffffff;
+      padding: 112px var(--gutter);
+      position: relative;
+      z-index: 5;
+      border-top: 3px solid var(--ink);
+    }
+    .section-emerald .eyebrow { color: var(--mint); }
+    .section-emerald .section-sub { color: rgba(255, 255, 255, 0.82); }
+    .section-emerald .script-accent { color: #fde047; }
+
+    .power-bar { display: grid; grid-template-columns: repeat(5, 1fr); gap: 12px; margin-bottom: 28px; }
+    .power-pill {
+      padding: 16px;
+      border-radius: 12px;
+      background: rgba(255, 255, 255, 0.08);
+      border: 1.5px solid rgba(255, 255, 255, 0.16);
+      display: flex;
+      align-items: center;
+      gap: 11px;
+      text-align: left;
+      transition: transform 0.25s var(--ease-spring), background 0.25s, border-color 0.25s;
+    }
+    .power-pill:hover { transform: translateY(-2px); background: rgba(255, 255, 255, 0.16); border-color: rgba(255, 255, 255, 0.45); }
+    .power-swatch { width: 14px; height: 14px; border-radius: 4px; flex-shrink: 0; }
+    .power-pill strong { display: block; font-size: 16px; font-weight: 800; letter-spacing: -0.02em; }
+    .power-pill span { display: block; font-size: 12px; color: rgba(255, 255, 255, 0.72); }
+
+    .video-bento { display: grid; grid-template-columns: repeat(3, 1fr); gap: 22px; align-items: stretch; }
+    .v-card {
+      position: relative;
+      border-radius: 18px;
+      overflow: hidden;
+      min-height: 455px;
+      padding: 20px 22px 24px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      gap: 18px;
+      border: 2px solid rgba(255, 255, 255, 0.22);
+      box-shadow: 0 18px 44px rgba(0, 0, 0, 0.34);
+      isolation: isolate;
+      transition: transform 0.32s var(--ease-spring), border-color 0.25s;
+      background: #072217;
+      min-width: 0;
+    }
+    .v-card:hover { transform: translateY(-4px) rotate(-0.4deg); border-color: var(--mint); }
+    .v-card--voice  { background: linear-gradient(180deg, #07172f 0%, #091d3a 58%, #061326 100%); }
+    .v-card--draw   { background: linear-gradient(180deg, #161124 0%, #1d1532 58%, #100c1b 100%); }
+    .v-card--agents { background: linear-gradient(180deg, #072016 0%, #0b2d1f 58%, #061710 100%); }
+
+    .v-top-bar { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+    .v-badge { display: inline-flex; align-items: center; gap: 7px; padding: 5px 11px; border-radius: 4px; background: #ffffff; color: var(--ink); font-size: 11.5px; font-weight: 800; letter-spacing: 0.02em; text-transform: uppercase; width: fit-content; box-shadow: 0 3px 0 rgba(0, 0, 0, 0.25); }
+    .v-live-tag { font-family: var(--font-mono); font-size: 10px; font-weight: 700; letter-spacing: 0.1em; text-transform: uppercase; color: rgba(255, 255, 255, 0.72); display: inline-flex; align-items: center; gap: 5px; }
+    .v-live-tag i { width: 6px; height: 6px; border-radius: 50%; background: #4ade80; box-shadow: 0 0 8px #4ade80; }
+
+    /* Dedicated Visual Animation Stage inside each capability card */
+    .v-stage {
+      position: relative;
+      height: 218px;
+      border-radius: 13px;
+      overflow: hidden;
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      background: rgba(0, 0, 0, 0.28);
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08);
+    }
+
+    /* --- CARD 1: VOICE BARGE-IN + CONSENT VISION STAGE --- */
+    .vv-stage {
+      background: radial-gradient(circle at 50% 35%, rgba(37, 99, 235, 0.26), rgba(4, 12, 26, 0.92) 75%);
+      cursor: pointer;
+    }
+    .vv-canvas { width: 100%; height: 100%; display: block; }
+    .vv-hud-top {
+      position: absolute;
+      top: 9px;
+      left: 10px;
+      right: 10px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+      pointer-events: none;
+    }
+    .vv-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      padding: 4px 8px;
+      border-radius: 999px;
+      font-family: var(--font-mono);
+      font-size: 9.5px;
+      font-weight: 700;
+      letter-spacing: 0.04em;
+      background: rgba(7, 17, 34, 0.86);
+      border: 1px solid rgba(96, 165, 250, 0.45);
+      color: #bfdbfe;
+      transition: all 0.28s var(--ease-spring);
+      white-space: nowrap;
+    }
+    .vv-pill.is-interrupt { background: rgba(124, 45, 18, 0.9); border-color: #fb923c; color: #fed7aa; transform: scale(1.04); }
+    .vv-pill.is-vision    { background: rgba(6, 78, 59, 0.9); border-color: #34d399; color: #a7f3d0; }
+    .vv-lock {
+      padding: 4px 8px;
+      border-radius: 999px;
+      font-family: var(--font-mono);
+      font-size: 9px;
+      font-weight: 700;
+      background: rgba(15, 23, 42, 0.86);
+      border: 1px solid rgba(255, 255, 255, 0.16);
+      color: #94a3b8;
+      transition: all 0.3s;
+      white-space: nowrap;
+    }
+    .vv-lock.is-eyes { background: rgba(16, 185, 129, 0.22); border-color: #34d399; color: #6ee7b7; }
+
+    /* Consent-only Vision Viewfinder Card that pops in ONLY when asked */
+    .vv-viewfinder {
+      position: absolute;
+      right: 12px;
+      bottom: 38px;
+      width: 126px;
+      padding: 8px 9px;
+      border-radius: 9px;
+      background: rgba(9, 25, 42, 0.94);
+      border: 1.5px solid #34d399;
+      box-shadow: 0 10px 24px rgba(0, 0, 0, 0.5), 0 0 0 3px rgba(52, 211, 153, 0.15);
+      opacity: 0;
+      transform: translateY(10px) scale(0.92);
+      transition: all 0.4s var(--ease-overshoot);
+      pointer-events: none;
+    }
+    .vv-viewfinder.is-open { opacity: 1; transform: translateY(0) scale(1); }
+    .vv-vf-head { font-family: var(--font-mono); font-size: 8px; font-weight: 800; color: #6ee7b7; margin-bottom: 5px; display: flex; justify-content: space-between; }
+    .vv-bars { display: flex; align-items: flex-end; gap: 4px; height: 32px; }
+    .vv-bars span { flex: 1; border-radius: 2px 2px 0 0; background: rgba(148, 163, 184, 0.35); }
+    .vv-bars span.is-spike { background: linear-gradient(180deg, #34d399, #059669); box-shadow: 0 0 10px rgba(52, 211, 153, 0.55); }
+
+    .vv-transcript {
+      position: absolute;
+      left: 10px;
+      right: 10px;
+      bottom: 8px;
+      padding: 5px 9px;
+      border-radius: 7px;
+      background: rgba(4, 11, 24, 0.85);
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      font-size: 10.5px;
+      font-weight: 600;
+      color: #e2e8f0;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      pointer-events: none;
+    }
+
+    /* --- CARD 2: LIVE 3D GRAVITY WELL & ORBIT DIAGRAM STAGE --- */
+    .dg-stage {
+      background: radial-gradient(circle at 50% 44%, rgba(139, 92, 246, 0.22), rgba(14, 10, 26, 0.96) 76%);
+      cursor: grab;
+    }
+    .dg-stage:active { cursor: grabbing; }
+    .dg-canvas { width: 100%; height: 100%; display: block; }
+    .dg-top {
+      position: absolute;
+      top: 9px;
+      left: 10px;
+      right: 10px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      pointer-events: none;
+    }
+    .dg-chip {
+      padding: 3.5px 8px;
+      border-radius: 999px;
+      background: rgba(16, 12, 28, 0.86);
+      border: 1px solid rgba(196, 181, 253, 0.35);
+      font-family: var(--font-mono);
+      font-size: 9px;
+      font-weight: 700;
+      color: #ddd6fe;
+    }
+    .dg-nar {
+      position: absolute;
+      left: 10px;
+      right: 10px;
+      bottom: 8px;
+      padding: 5px 9px;
+      border-radius: 7px;
+      background: rgba(12, 9, 22, 0.88);
+      border: 1px solid rgba(196, 181, 253, 0.24);
+      font-size: 10.5px;
+      font-weight: 600;
+      color: #f3e8ff;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+      pointer-events: none;
+    }
+    .dg-nar span:first-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .dg-beat-dots { display: inline-flex; gap: 3px; flex-shrink: 0; }
+    .dg-beat-dots i { width: 6px; height: 6px; border-radius: 50%; background: rgba(255, 255, 255, 0.25); transition: background 0.3s, transform 0.3s; }
+    .dg-beat-dots i.is-on { background: #f472b6; transform: scale(1.2); }
+
+    /* --- CARD 3: BACKGROUND AGENTS + NOTCH BRIEFING DROP-IN STAGE --- */
+    .ag-stage {
+      background: radial-gradient(circle at 50% 0%, rgba(16, 185, 129, 0.22), rgba(5, 20, 14, 0.96) 72%);
+      padding: 0 10px 10px;
+      display: flex;
+      flex-direction: column;
+      justify-content: flex-start;
+      gap: 7px;
+    }
+    .ag-notch-wrap { display: flex; justify-content: center; margin-bottom: 1px; }
+    .ag-notch {
+      background: #000000;
+      color: #ffffff;
+      border-radius: 0 0 11px 11px;
+      padding: 4px 12px 5px;
+      min-width: 148px;
+      font-size: 9.5px;
+      font-weight: 800;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      box-shadow: 0 6px 18px rgba(0, 0, 0, 0.55);
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      border-top: none;
+      transition: all 0.35s var(--ease-overshoot);
+    }
+    .ag-notch.is-pop { padding: 5px 15px 6px; border-color: rgba(74, 222, 128, 0.65); }
+    .ag-notch-dot { width: 6px; height: 6px; border-radius: 50%; background: #fbbf24; box-shadow: 0 0 8px #fbbf24; transition: background 0.3s; }
+    .ag-notch.is-pop .ag-notch-dot { background: #4ade80; box-shadow: 0 0 8px #4ade80; }
+
+    .ag-jobs { display: grid; gap: 5px; }
+    .ag-job {
+      background: rgba(255, 255, 255, 0.06);
+      border: 1px solid rgba(255, 255, 255, 0.11);
+      border-radius: 8px;
+      padding: 5px 8px;
+      display: grid;
+      grid-template-columns: auto 1fr auto;
+      align-items: center;
+      gap: 8px;
+      transition: border-color 0.3s, background 0.3s;
+    }
+    .ag-job.is-running { border-color: rgba(251, 191, 36, 0.55); background: rgba(245, 158, 11, 0.1); }
+    .ag-job.is-done    { border-color: rgba(52, 211, 153, 0.45); background: rgba(16, 185, 129, 0.12); }
+    .ag-ico {
+      width: 22px;
+      height: 22px;
+      border-radius: 6px;
+      display: grid;
+      place-items: center;
+      font-size: 11px;
+      font-weight: 800;
+      color: #ffffff;
+    }
+    .ag-info { min-width: 0; }
+    .ag-info b { display: block; font-size: 10.5px; font-weight: 800; color: #ffffff; line-height: 1.2; }
+    .ag-bar { height: 3.5px; border-radius: 99px; background: rgba(255, 255, 255, 0.12); margin-top: 4px; overflow: hidden; }
+    .ag-bar i { display: block; height: 100%; width: 0%; border-radius: 99px; background: #fbbf24; transition: width 1.15s var(--ease-expo), background 0.3s; }
+    .ag-job.is-done .ag-bar i { background: #34d399; }
+    .ag-pill { font-family: var(--font-mono); font-size: 8.5px; font-weight: 700; color: rgba(255, 255, 255, 0.65); white-space: nowrap; }
+    .ag-job.is-done .ag-pill { color: #6ee7b7; }
+
+    /* Morning Briefing Pop-In Card dropping from top notch */
+    .ag-brief {
+      position: absolute;
+      left: 10px;
+      right: 10px;
+      bottom: 7px;
+      padding: 6px 9px;
+      border-radius: 9px;
+      background: linear-gradient(135deg, #ecfdf5, #d1fae5);
+      color: #052e16;
+      border: 1.5px solid #34d399;
+      box-shadow: 0 12px 26px rgba(0, 0, 0, 0.48);
+      transform: translateY(130%);
+      opacity: 0;
+      transition: transform 0.48s var(--ease-overshoot), opacity 0.3s;
+    }
+    .ag-brief.is-open { transform: translateY(0); opacity: 1; }
+    .ag-brief-top { display: flex; justify-content: space-between; font-family: var(--font-mono); font-size: 8px; font-weight: 800; color: #047857; margin-bottom: 2px; }
+    .ag-brief strong { display: block; font-size: 10.2px; font-weight: 800; line-height: 1.2; }
+    .ag-brief small { display: block; font-size: 9px; font-weight: 600; color: #166534; margin-top: 1px; }
+
+    .v-card h3 { font-family: var(--font-poster); font-size: 32px; line-height: 1.02; text-transform: uppercase; margin-bottom: 8px; }
+    .v-card p { font-size: 14.5px; line-height: 1.5; color: rgba(255, 255, 255, 0.88); max-width: 34ch; }
+
+    .trust-banner {
+      margin-top: 28px;
+      border-radius: 16px;
+      padding: 26px 30px;
+      background: var(--mint);
+      color: var(--green-950);
+      border: 2px solid var(--ink);
+      box-shadow: 0 6px 0 var(--ink);
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 24px;
+    }
+    .trust-item strong { display: block; font-size: 18px; font-weight: 800; letter-spacing: -0.02em; margin-bottom: 4px; }
+    .trust-item p { font-size: 14px; font-weight: 500; color: #143f2d; line-height: 1.45; }
+
+    /* =====================================================================
+       SECTION 3 — DUAL PUNCHED-TICKET DOWNLOAD HUB
+       ===================================================================== */
+    .section-download {
+      background: linear-gradient(180deg, #cfeee0 0%, #f6f3ea 45%, #f6f3ea 100%);
+      color: var(--ink);
+      padding: 112px var(--gutter) 96px;
+      position: relative;
+      z-index: 5;
+      border-top: 3px solid var(--ink);
+    }
+
+    .dl-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 28px; align-items: stretch; }
+    .dl-ticket {
+      position: relative;
+      border-radius: 14px;
+      padding: 36px 34px 32px;
+      border: 2.5px solid var(--ink);
+      box-shadow: 0 8px 0 var(--ink);
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      gap: 24px;
+      min-width: 0;
+      max-width: 100%;
+    }
+    .dl-ticket--client { background: #ffffff; color: var(--ink); }
+    .dl-ticket--server { background: var(--green-900); color: #ffffff; }
+    .dl-punch { position: absolute; width: 18px; height: 18px; border-radius: 50%; background: #cfeee0; border: 2px solid var(--ink); }
+    .dl-ticket--server .dl-punch { background: var(--mint-deep); }
+    .dl-punch--tl { top: 12px; left: 12px; }
+    .dl-punch--tr { top: 12px; right: 12px; }
+    .dl-kicker { display: inline-flex; align-items: center; gap: 8px; font-family: var(--font-mono); font-size: 11.5px; font-weight: 700; letter-spacing: 0.14em; text-transform: uppercase; margin-bottom: 10px; color: var(--cobalt); }
+    .dl-ticket--server .dl-kicker { color: var(--mint); }
+    .dl-heading { font-family: var(--font-poster); font-size: clamp(36px, 3.6vw, 52px); line-height: 0.96; text-transform: uppercase; margin-bottom: 10px; }
+    .dl-sub { font-size: 15.5px; font-weight: 500; line-height: 1.5; color: var(--ink-soft); max-width: 46ch; }
+    .dl-ticket--server .dl-sub { color: rgba(255, 255, 255, 0.82); }
+
+    .tab-row { display: inline-flex; flex-wrap: wrap; gap: 6px; padding: 5px; border-radius: 10px; background: #eef2ef; border: 1.5px solid rgba(13, 15, 14, 0.14); margin-top: 18px; width: fit-content; }
+    .dl-ticket--server .tab-row { background: rgba(0, 0, 0, 0.34); border-color: rgba(255, 255, 255, 0.18); }
+    .tab-btn { padding: 8px 15px; border-radius: 7px; font-size: 13.5px; font-weight: 700; color: var(--ink-soft); transition: all 0.2s; }
+    .dl-ticket--server .tab-btn { color: rgba(255, 255, 255, 0.72); }
+    .tab-btn.is-active { background: var(--ink); color: #ffffff; }
+    .dl-ticket--server .tab-btn.is-active { background: var(--mint); color: var(--green-950); }
+
+    .dl-box { border-radius: 12px; padding: 20px; background: #f7f9f8; border: 1.5px dashed rgba(13, 15, 14, 0.24); min-width: 0; max-width: 100%; }
+    .dl-ticket--server .dl-box { background: rgba(7, 34, 23, 0.72); border-color: rgba(159, 216, 191, 0.38); }
+    .dl-meta { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; padding-bottom: 14px; margin-bottom: 14px; border-bottom: 1.5px dotted rgba(13, 15, 14, 0.25); }
+    .dl-ticket--server .dl-meta { border-bottom-color: rgba(255, 255, 255, 0.22); }
+    .dl-meta span { display: block; font-family: var(--font-mono); font-size: 10px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.12em; color: #647069; margin-bottom: 3px; }
+    .dl-ticket--server .dl-meta span { color: var(--mint-deep); }
+    .dl-meta strong { font-size: 13.5px; font-weight: 800; }
+
+    .dl-checks { list-style: none; display: grid; gap: 9px; margin-bottom: 16px; }
+    .dl-checks li { display: flex; align-items: flex-start; gap: 9px; font-size: 14.5px; font-weight: 500; line-height: 1.4; }
+    .dl-checks svg { width: 16px; height: 16px; color: #059669; flex-shrink: 0; margin-top: 2px; }
+    .dl-ticket--server .dl-checks svg { color: var(--mint); }
+
+    .cli-box { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 10px 13px; border-radius: 9px; background: var(--ink); color: #dbeafe; font-family: var(--font-mono); font-size: 12px; max-width: 100%; min-width: 0; overflow: hidden; }
+    .cli-box code { flex: 1 1 auto; min-width: 0; overflow-x: auto; white-space: nowrap; scrollbar-width: none; user-select: all; }
+    .cli-box code::-webkit-scrollbar { display: none; }
+    .copy-btn { flex-shrink: 0; padding: 6px 11px; border-radius: 6px; background: rgba(255, 255, 255, 0.14); color: #ffffff; font-family: var(--font-mono); font-size: 11px; font-weight: 700; }
+    .copy-btn:hover { background: rgba(255, 255, 255, 0.25); }
+
+    .dl-actions { display: flex; flex-wrap: wrap; gap: 10px; }
+    .dl-actions .cta-btn { flex: 1; min-width: 180px; }
+
+    .browser-ribbon { margin-top: 26px; border-radius: 14px; padding: 22px 26px; background: #ffffff; border: 2px solid var(--ink); box-shadow: 0 5px 0 var(--ink); display: flex; align-items: center; justify-content: space-between; gap: 20px; flex-wrap: wrap; }
+    .browser-ribbon h4 { font-size: 18px; font-weight: 800; letter-spacing: -0.02em; margin-bottom: 2px; }
+    .browser-ribbon p { font-size: 14.5px; color: var(--ink-soft); }
+
+    .dl-kicker-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; margin-bottom: 10px; }
+    .dl-kicker-row .dl-kicker { margin-bottom: 0; }
+    .os-pill {
+      display: none;
+      align-items: center;
+      gap: 6px;
+      padding: 4px 10px;
+      border-radius: 999px;
+      font-family: var(--font-mono);
+      font-size: 10.5px;
+      font-weight: 700;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      background: #dbeafe;
+      color: #1d4ed8;
+      border: 1.5px solid #93c5fd;
+    }
+    .dl-ticket--server .os-pill { background: rgba(166, 222, 197, 0.2); color: var(--mint); border-color: rgba(166, 222, 197, 0.55); }
+    .os-pill.is-match { display: inline-flex; }
+    .os-pill::before { content: ""; width: 6px; height: 6px; border-radius: 50%; background: currentColor; }
+
+    .notify-card {
+      margin-top: 20px;
+      border-radius: 14px;
+      padding: 24px 26px;
+      background: var(--green-950);
+      color: #ffffff;
+      border: 2px solid var(--ink);
+      box-shadow: 0 5px 0 var(--ink);
+      display: grid;
+      grid-template-columns: minmax(0, 1.05fr) minmax(0, 1.15fr);
+      align-items: center;
+      gap: 22px;
+    }
+    .notify-copy h4 { font-size: 20px; font-weight: 800; letter-spacing: -0.02em; margin-bottom: 4px; color: #ffffff; }
+    .notify-copy p { font-size: 14.5px; color: rgba(255, 255, 255, 0.78); line-height: 1.45; }
+    .notify-form { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
+    .notify-platforms { display: inline-flex; flex-wrap: wrap; gap: 6px; }
+    .notify-plat {
+      padding: 5px 12px;
+      border-radius: 999px;
+      background: rgba(255, 255, 255, 0.1);
+      border: 1.5px solid rgba(255, 255, 255, 0.22);
+      color: rgba(255, 255, 255, 0.85);
+      font-size: 12px;
+      font-weight: 700;
+      transition: all 0.2s;
+    }
+    .notify-plat:hover { background: rgba(255, 255, 255, 0.18); }
+    .notify-plat.is-active { background: var(--mint); color: var(--green-950); border-color: var(--mint); }
+    .notify-row { display: flex; gap: 10px; align-items: stretch; min-width: 0; }
+    .notify-input {
+      flex: 1 1 auto;
+      min-width: 0;
+      height: 46px;
+      padding: 0 14px;
+      border-radius: 6px;
+      border: 1.5px solid rgba(255, 255, 255, 0.28);
+      background: rgba(255, 255, 255, 0.1);
+      color: #ffffff;
+      font-family: var(--font-sans);
+      font-size: 14.5px;
+      font-weight: 600;
+      outline: none;
+      transition: border-color 0.2s, background 0.2s;
+    }
+    .notify-input::placeholder { color: rgba(255, 255, 255, 0.56); }
+    .notify-input:focus { border-color: var(--mint); background: rgba(255, 255, 255, 0.15); }
+    .notify-submit { height: 46px; padding: 0 20px; flex-shrink: 0; }
+    .notify-submit:disabled { opacity: 0.65; cursor: not-allowed; transform: none; }
+    .notify-status { min-height: 18px; font-size: 13px; font-weight: 600; color: var(--mint); }
+    .notify-status.is-error { color: #fca5a5; }
+
+    .site-footer { background: var(--green-950); color: #ffffff; padding: 46px var(--gutter) max(42px, env(safe-area-inset-bottom)); border-top: 3px solid var(--ink); }
+    .footer-inner { max-width: var(--container); margin: 0 auto; display: flex; align-items: center; justify-content: space-between; gap: 20px; flex-wrap: wrap; }
+    .footer-links { display: flex; gap: 22px; flex-wrap: wrap; font-size: 14.5px; font-weight: 600; color: var(--mint); }
+    .footer-links a:hover { color: #ffffff; text-decoration: underline; }
+    .footer-note { font-family: var(--font-mono); font-size: 11.5px; letter-spacing: 0.1em; text-transform: uppercase; color: rgba(255, 255, 255, 0.58); }
+
+    .toast {
+      position: fixed;
+      bottom: 24px;
+      right: 24px;
+      z-index: 150;
+      padding: 13px 18px;
+      border-radius: 8px;
+      background: var(--ink);
+      color: #ffffff;
+      border: 2px solid var(--mint);
+      box-shadow: 0 6px 0 rgba(0, 0, 0, 0.35);
+      font-size: 14px;
+      font-weight: 700;
+      display: inline-flex;
+      align-items: center;
+      gap: 10px;
+      opacity: 0;
+      transform: translateY(14px);
+      pointer-events: none;
+      transition: opacity 0.25s ease, transform 0.25s var(--ease-spring);
+    }
+    .toast.is-visible { opacity: 1; transform: translateY(0); }
+
+    /* =====================================================================
+       RESPONSIVE BREAKPOINTS
+       ===================================================================== */
+    @media (max-width: 1140px) {
+      :root { --gutter: 28px; }
+      .laptop-theatre { grid-template-columns: 1fr; margin-top: 8px; }
+      .hero-side-left { order: 2; }
+      .laptop-rig { order: 1; }
+      .ticket { order: 3; max-width: 420px; transform: rotate(0deg); }
+      .lanyard { width: 170px; top: -48px; }
+      .power-bar { grid-template-columns: repeat(2, 1fr); }
+      .video-bento { grid-template-columns: 1fr 1fr; }
+      .dl-grid { grid-template-columns: 1fr; }
+    }
+
+    @media (max-width: 860px) {
+      :root { --gutter: 18px; }
+      .header { padding: 12px 16px; }
+      .header-nav-desktop { display: none; }
+      .burger { display: grid; }
+      .lanyard { display: none; }
+      .hero-stage { padding: 64px 16px 26px; }
+      .hero-script { font-size: 27px; left: 2%; bottom: -4px; }
+      .mac-bar { height: 13px; font-size: 6px; padding: 0 5px; }
+      .mac-bar-left span { display: none; }
+      .mac-notch { min-width: 102px !important; font-size: 7px; padding: 2px 7px 3px; }
+      .mac-dock { display: none; }
+      .scene-stage { padding: 6px 6px 6px; }
+      .scene { inset: 6px 6px 6px; }
+      .hook-caption-pill { font-size: 6.5px; padding: 2px 6px; top: 2px; }
+      .s0-windows, .s3-windows { grid-template-columns: 1fr; padding-top: 15px; }
+      .apple-cal, .apple-notes, .mail-sidebar, .kn-thumbs, .kn-inspector, .lin-sb, .arc-sb { display: none; }
+      .apple-mail { grid-template-columns: 82px 1fr; }
+      .kn-workspace { grid-template-columns: 1fr; }
+      .linear-win { grid-template-columns: 1fr; }
+      .arc-win { grid-template-columns: 1fr; }
+      .section-cream, .section-emerald, .section-download { padding: 76px var(--gutter); }
+      .compare-grid, .video-bento, .trust-banner { grid-template-columns: 1fr; }
+      .power-bar { grid-template-columns: 1fr; }
+      .dl-ticket { padding: 26px 20px 24px; }
+      .dl-meta { grid-template-columns: 1fr; gap: 8px; }
+      .notify-card { grid-template-columns: 1fr; padding: 22px 18px; gap: 16px; }
+    }
+
+    @media (max-width: 560px) {
+      .hero-cta-row { width: 100%; }
+      .hero-cta-row .cta-btn { width: 100%; }
+      .dl-actions { flex-direction: column; }
+      .dl-actions .cta-btn { width: 100%; min-width: 0; }
+      .notify-row { flex-direction: column; }
+      .notify-submit { width: 100%; }
+      .tab-row { width: 100%; }
+      .tab-btn { flex: 1; text-align: center; padding: 8px 8px; font-size: 12.5px; }
+      .ticket h2 { font-size: 34px; }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after { animation: none !important; transition: none !important; scroll-behavior: auto !important; }
+      .v-card video { opacity: 0.9 !important; }
+    }
+  </style>
+</head>
+<body style="background:#0b2f20;color:#fff">
+
+  <!-- =====================================================================
+       TACTILE WHITE NAV TAGS (Spring-Drop Choreography)
+       ===================================================================== -->
+  <header class="header">
+    <div class="header-group">
+      <a class="tag tag--brand anim-tag" style="--d:0.08s" href="#top" aria-label="Hook Home">
+        <span class="tag-dot" aria-hidden="true"></span>
+        HOOK
+      </a>
+      <a class="tag header-nav-desktop anim-tag" style="--d:0.16s" href="#why-hook">why hook</a>
+      <a class="tag header-nav-desktop anim-tag" style="--d:0.24s" href="#superpowers">superpowers</a>
+    </div>
+
+    <div class="header-group">
+      <a class="tag tag--mint header-nav-desktop anim-tag" style="--d:0.32s" href="#download-windows">windows (.exe)</a>
+      <a class="tag header-nav-desktop anim-tag" style="--d:0.40s" href="#download-mac">download for mac</a>
+      <button class="burger anim-tag" style="--d:0.24s" id="burger-btn" type="button" aria-expanded="false" aria-label="Open menu">
+        <span></span><span></span><span></span>
+      </button>
+    </div>
+  </header>
+
+  <nav class="mobile-drawer" id="mobile-drawer" aria-label="Mobile Navigation">
+    <a class="tag" href="#why-hook">why hook</a>
+    <a class="tag" href="#superpowers">five superpowers</a>
+    <a class="tag tag--cobalt" href="#download-mac">download for mac (.dmg)</a>
+    <a class="tag tag--mint" href="#download-windows">download for windows (.exe)</a>
+  </nav>
+
+  <!-- =====================================================================
+       HERO — EMERALD → MINT STUDIO + LIVE ACTION SILVER MACBOOK
+       ===================================================================== -->
+  <section class="hero-stage" id="top">
+    <!-- Hanging Lanyard Pass (drops in, sways, swings physically on hover) -->
+    <div class="lanyard" id="lanyard-pass" title="Hover to swing pass" aria-hidden="true">
+      <img src="https://images.higgs.ai/?default=1&output=webp&url=https%3A%2F%2Fd8j0ntlcm91z4.cloudfront.net%2Fuser_38xzZboKViGWJOttwIXH07lWA1P%2Fhf_20261111_001143_65c037e6-0768-4b12-9f17-17be132ce16b.png&w=1200&q=85" alt="" />
+      <div class="lanyard-card">
+        <div>
+          <h4>HOOK<br />PASS</h4>
+          <div class="yr">AMBIENT AI · 2026</div>
+        </div>
+        <div class="lanyard-emblem">
+          <svg viewBox="0 0 24 24" fill="none">
+            <path d="M7.5 6.4V14.2C7.5 16.85 9.65 19 12.3 19C14.95 19 17.1 16.85 17.1 14.2V11.8" stroke="#ffffff" stroke-width="2.6" stroke-linecap="round" />
+            <circle cx="17.1" cy="7.3" r="2.3" fill="#ffffff" />
+          </svg>
+        </div>
+        <div class="lanyard-rows">
+          <div class="lanyard-row"><span>WAKE</span><b>HEY HOOK</b></div>
+          <div class="lanyard-row"><span>MAC</span><b>HOOK.DMG</b></div>
+          <div class="lanyard-row"><span>WIN</span><b>HOOK.EXE</b></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Giant Edge-to-Edge HOOK Wordmark + Self-Writing Script -->
+    <div class="hero-wordmark-wrap">
+      <svg class="hero-wordmark anim-wordmark" viewBox="0 0 1440 210" preserveAspectRatio="xMidYMid meet" role="img" aria-label="HOOK">
+        <defs>
+          <linearGradient id="hookFade" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0%" stop-color="#ffffff" stop-opacity="1" />
+            <stop offset="56%" stop-color="#f1f8f5" stop-opacity="0.92" />
+            <stop offset="100%" stop-color="#cfeee0" stop-opacity="0.22" />
+          </linearGradient>
+        </defs>
+        <text x="140" y="186" textLength="1160" lengthAdjust="spacing"
+              fill="url(#hookFade)" font-family="'Inter Tight', sans-serif" font-weight="900" font-size="242" letter-spacing="10">HOOK</text>
+      </svg>
+      <div class="hero-script anim-script">your notch just got a brain</div>
+    </div>
+
+    <!-- Live Action MacBook Theatre -->
+    <div class="laptop-theatre">
+      <!-- Left: Live Demo Story & Controls -->
+      <div class="hero-side-left">
+        <div class="hero-kicker"><span class="live-pulse"></span> Live In Action</div>
+        <div class="hero-case-key" id="case-key">// live voice</div>
+        <p class="hero-case-desc" id="case-desc">
+          — watch Hook hear you, draft two investor replies, and book your 2 PM calendar slot automatically.
+        </p>
+        <div class="hero-case-num" id="case-num">01 / 05</div>
+        <div class="hero-nav-arrows">
+          <button class="round-arrow" id="prev-case" type="button" aria-label="Previous superpower">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M19 12H5M11 6l-6 6 6 6" /></svg>
+          </button>
+          <button class="round-arrow round-arrow--filled" id="next-case" type="button" aria-label="Next superpower">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 6l6 6-6 6" /></svg>
+          </button>
+        </div>
+      </div>
+
+      <!-- Centre: Real Photographic Silver MacBook Running 5 Animated Workflows -->
+      <div class="laptop-rig anim-laptop" id="laptop-rig">
+        <img
+          class="laptop-plate"
+          src="https://images.higgs.ai/?default=1&output=webp&url=https%3A%2F%2Fd8j0ntlcm91z4.cloudfront.net%2Fuser_38xzZboKViGWJOttwIXH07lWA1P%2Fhf_20261111_001031_4a7c3fd9-2168-4219-9736-096a17bbb0e2.png&w=2048&q=85"
+          alt="Silver MacBook running Hook live in the notch"
+        />
+
+        <div class="laptop-screen" id="laptop-screen" data-theme="voice">
+          <div class="screen-flash" id="screen-flash"></div>
+
+          <!-- Authentic macOS Menu Bar -->
+          <div class="mac-bar">
+            <div class="mac-bar-left">
+              <strong style="font-size:10px"></strong>
+              <strong id="mac-active-app">Mail</strong>
+              <span>File</span>
+              <span>Edit</span>
+              <span>View</span>
+            </div>
+            <div class="mac-bar-right">
+              <span style="opacity:0.9">98%</span>
+              <span id="screen-clock">14:10</span>
+            </div>
+          </div>
+
+          <!-- Morphing Hook Notch HUD -->
+          <div class="mac-notch" id="mac-notch" data-phase="listening">
+            <span class="notch-dot"></span>
+            <span class="notch-wave" id="notch-wave" aria-hidden="true"><i></i><i></i><i></i><i></i></span>
+            <span id="notch-text">Listening · "Hey Hook"</span>
+          </div>
+
+          <!-- 5 PHOTOREALISTIC NATIVE MACOS APP SCENES -->
+          <div class="scene-stage">
+
+            <!-- SCENE 0: REAL APPLE MAIL (LIVE TYPING REPLY) + APPLE CALENDAR DAY GRID -->
+            <div class="scene is-active" id="scene-0">
+              <div class="hook-caption-pill">
+                <span class="cap-badge" id="s0-who">YOU</span>
+                <span id="s0-line">"Draft a reply to Maya and lock 2 PM on my calendar."</span>
+              </div>
+
+              <div class="s0-windows">
+                <!-- Real Apple Mail (Light macOS Chrome) -->
+                <div class="apple-mail">
+                  <div class="mail-sidebar">
+                    <span class="win-lights" style="margin-bottom:4px"><i></i><i></i><i></i></span>
+                    <div class="mail-sb-item is-sel"><span>Inbox</span><span>2</span></div>
+                    <div class="mail-sb-item"><span>VIP</span><span></span></div>
+                    <div class="mail-sb-item"><span>Drafts</span><span id="s0-draft-cnt">0</span></div>
+                    <div class="mail-sb-item"><span>Sent</span><span></span></div>
+                  </div>
+                  <div class="mail-list">
+                    <div class="mail-list-hdr">Inbox · 2 Unread</div>
+                    <div class="m-thread is-sel" id="s0-t1">
+                      <div class="m-thread-top"><span>Maya Lin</span><span class="m-dot"></span></div>
+                      <small>Re: Q3 Launch Deck</small>
+                    </div>
+                    <div class="m-thread" id="s0-t2">
+                      <div class="m-thread-top"><span>Alex Patel</span><span class="m-dot"></span></div>
+                      <small>Series A Follow-up</small>
+                    </div>
+                    <div class="m-thread">
+                      <div class="m-thread-top"><span>Stripe</span></div>
+                      <small>Invoice #8841 paid</small>
+                    </div>
+                  </div>
+                  <div class="mail-compose">
+                    <div class="mail-toolbar">
+                      <span>Reply · Maya Lin</span>
+                      <span class="mail-status-chip" id="s0-chip">Reading…</span>
+                    </div>
+                    <div class="mail-body">
+                      <div class="mail-field">To: <b>maya@sequoia.vc</b></div>
+                      <div class="mail-field">Subj: <b>Re: Q3 Launch Deck</b></div>
+                      <div class="mail-typed" id="s0-typed"></div>
+                    </div>
+                  </div>
+                </div>
+
+                <!-- Real Apple Calendar Day Grid -->
+                <div class="apple-cal">
+                  <div class="cal-hdr">
+                    <span class="win-lights"><i></i><i></i><i></i></span>
+                    <span>Today <span class="cal-red">Dec 19</span></span>
+                  </div>
+                  <div class="cal-grid">
+                    <div class="cal-now-line"></div>
+                    <div class="cal-hr"><span>11 AM</span><div class="cal-ev cal-ev--blue">Design Sync · Figma</div></div>
+                    <div class="cal-hr"><span>12 PM</span><div class="cal-ev cal-ev--gray">Lunch Break</div></div>
+                    <div class="cal-hr"><span>1 PM</span><div></div></div>
+                    <div class="cal-hr"><span>2 PM</span><div class="cal-ev cal-ev--booked" id="s0-cal">Partner Call · Maya ✓</div></div>
+                    <div class="cal-hr"><span>3 PM</span><div class="cal-ev cal-ev--gray">Product Demo</div></div>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <!-- SCENE 1: REAL APPLE KEYNOTE (DARK PRO STUDIO) + FLYING HOOK CURSOR -->
+            <div class="scene" id="scene-1">
+              <div class="hook-caption-pill">
+                <span class="cap-badge cap-badge--hook">HOOK</span>
+                <span id="s1-line">"Follow my pointer—click Export PDF in the top toolbar."</span>
+              </div>
+
+              <div class="keynote-win">
+                <div class="kn-toolbar">
+                  <div class="kn-tools">
+                    <span class="win-lights" style="margin-right:4px"><i></i><i></i><i></i></span>
+                    <span class="kn-btn">▶ Play</span>
+                    <span class="kn-btn">+ Slide</span>
+                    <span class="kn-btn">Chart</span>
+                  </div>
+                  <span style="font-weight:800;color:#d1d5db">Hook-Series-A.key</span>
+                  <div class="kn-tools">
+                    <span class="kn-btn">Share</span>
+                    <span class="kn-btn kn-btn--target" id="s1-target">Export PDF</span>
+                  </div>
+                </div>
+
+                <!-- Real macOS Export Sheet dropping from title bar -->
+                <div class="kn-sheet" id="s1-sheet">
+                  <div style="font-weight:800;color:#ffffff" id="s1-sheet-title">Exporting Hook-Series-A.pdf…</div>
+                  <div style="font-size:6.8px;color:#9ca3af;margin-top:1px" id="s1-sheet-sub">High quality · 14 slides · Desktop</div>
+                  <div class="kn-prog"><div class="kn-prog-fill" id="s1-bar"></div></div>
+                </div>
+
+                <div class="kn-workspace">
+                  <div class="kn-thumbs">
+                    <div class="kn-thumb">1 · Cover</div>
+                    <div class="kn-thumb is-cur">2 · Growth</div>
+                    <div class="kn-thumb">3 · Team</div>
+                  </div>
+                  <div class="kn-canvas-area">
+                    <div class="kn-slide">
+                      <div>
+                        <div style="font-size:6px;font-weight:800;color:#2563eb;letter-spacing:0.08em">Q3 MOMENTUM</div>
+                        <div style="font-size:11px;font-weight:900;letter-spacing:-0.03em">4.2× Daily Active Growth</div>
+                      </div>
+                      <div class="kn-bars">
+                        <i style="height:28%"></i><i style="height:44%"></i><i style="height:60%"></i><i style="height:78%"></i><i style="height:100%"></i>
+                      </div>
+                    </div>
+                  </div>
+                  <div class="kn-inspector">
+                    <div style="font-weight:800;color:#ffffff">Format</div>
+                    <div class="kn-insp-row"><span>Layout</span><span>16:9</span></div>
+                    <div class="kn-insp-row"><span>Theme</span><span>Mint</span></div>
+                    <div class="kn-insp-row"><span>Export</span><span>PDF</span></div>
+                  </div>
+                </div>
+
+                <div class="click-ripple" id="s1-ripple"></div>
+                <div class="hook-cursor" id="s1-cursor">
+                  <svg width="15" height="15" viewBox="0 0 24 24" fill="#2563eb" stroke="#ffffff" stroke-width="2">
+                    <path d="M4 3l7.5 18 2.8-6.8L21 11.4 4 3z" />
+                  </svg>
+                  <span class="hook-cursor-tag">Click here</span>
+                </div>
+              </div>
+            </div>
+
+            <!-- SCENE 2: REAL LINEAR APP + AUTHENTIC HOOK NOTCH APPROVAL CARD -->
+            <div class="scene" id="scene-2">
+              <div class="linear-win">
+                <div class="lin-sb">
+                  <span class="win-lights"><i></i><i></i><i></i></span>
+                  <div class="lin-ws"><span style="width:10px;height:10px;border-radius:3px;background:#6366f1;display:inline-block"></span>Hook Eng</div>
+                  <div class="lin-nav">Inbox</div>
+                  <div class="lin-nav is-on">Active Sprint</div>
+                  <div class="lin-nav">Roadmap</div>
+                  <div class="lin-nav">Routines</div>
+                </div>
+
+                <div class="lin-main">
+                  <div class="lin-hdr">
+                    <span>Cycle 14 · Shipped Today</span>
+                    <span style="color:#818cf8">Hook Agent</span>
+                  </div>
+                  <div class="lin-row" id="s2-st1">
+                    <div><span class="lin-id">HK-142</span>Summarize 14 investor threads</div>
+                    <span class="lin-st" id="s2-st1-b">In Progress</span>
+                  </div>
+                  <div class="lin-row" id="s2-st2">
+                    <div><span class="lin-id">HK-143</span>Close 2 merged release tickets</div>
+                    <span class="lin-st" id="s2-st2-b">Todo</span>
+                  </div>
+                  <div class="lin-row" id="s2-st3">
+                    <div><span class="lin-id">HK-144</span>Prepare 3 follow-up emails</div>
+                    <span class="lin-st" id="s2-st3-b">Todo</span>
+                  </div>
+                </div>
+
+                <!-- Floating Hook Notch Approval Card dropping from bezel -->
+                <div class="notch-approve-pop" id="s2-approve-card">
+                  <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:4px">
+                    <span style="font-family:var(--font-mono);font-size:6.8px;color:#fbbf24;font-weight:800" id="s2-app-tag">NEEDS APPROVAL · MAIL</span>
+                    <span style="font-size:6.8px;color:#9ca3af">3 recipients</span>
+                  </div>
+                  <div style="display:flex;align-items:center;justify-content:space-between;gap:8px">
+                    <div>
+                      <div style="font-weight:800;font-size:8.5px;color:#fff" id="s2-app-title">Send 3 drafted replies to Maya &amp; Alex?</div>
+                      <div style="font-size:7px;color:#9ca3af" id="s2-app-sub">Hook always pauses before sending email.</div>
+                    </div>
+                    <button class="approve-btn" id="s2-approve-btn" type="button">Approve</button>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <!-- SCENE 3: REAL ARC BROWSER (GOOGLE FLIGHTS) + REAL APPLE NOTES -->
+            <div class="scene" id="scene-3">
+              <div class="hook-caption-pill">
+                <span class="cap-badge cap-badge--hook">HOOK</span>
+                <span id="s3-line">"Checking nonstop flights in Arc and saving the best to Notes…"</span>
+              </div>
+
+              <div class="s3-windows">
+                <!-- Real Arc Browser -->
+                <div class="arc-win">
+                  <div class="arc-sb">
+                    <span class="win-lights" style="margin-bottom:3px"><i></i><i></i><i></i></span>
+                    <div class="arc-url">google.com/flights</div>
+                    <div class="arc-tab is-on" id="s3-t1">SFO → TYO</div>
+                    <div class="arc-tab" id="s3-t2">ANA Direct</div>
+                    <div class="arc-tab" id="s3-t3">JAL Nonstop</div>
+                  </div>
+                  <div class="arc-page">
+                    <div class="gf-head">
+                      <span>Google Flights · SFO → HND</span>
+                      <span style="color:#2563eb;font-size:7px">Nonstop</span>
+                    </div>
+                    <div class="gf-row" id="s3-f1">
+                      <div><b>United · UA 875</b><small>11:05 AM – 3:10 PM+1 · 11h 05m</small></div>
+                      <strong>$1,140</strong>
+                    </div>
+                    <div class="gf-row" id="s3-f2">
+                      <div><b>ANA · NH 7 ★ Best</b><small>11:30 AM – 3:15 PM+1 · 10h 45m</small></div>
+                      <strong>$890</strong>
+                    </div>
+                    <div class="gf-row" id="s3-f3">
+                      <div><b>JAL · JL 1</b><small>1:15 PM – 5:20 PM+1 · 11h 05m</small></div>
+                      <strong>$1,090</strong>
+                    </div>
+                    <div class="scan-beam" id="s3-beam"></div>
+                  </div>
+                </div>
+
+                <!-- Real Apple Notes (Cream Paper + Yellow Header) -->
+                <div class="apple-notes">
+                  <div class="notes-bar">
+                    <span class="win-lights"><i></i><i></i><i></i></span>
+                    <span>Notes · Travel</span>
+                  </div>
+                  <div class="notes-body">
+                    <h5>Tokyo Trip</h5>
+                    <div style="font-size:6.8px;color:#78716c;margin-bottom:5px">Dec 19 · Saved by Hook</div>
+                    <div class="notes-entry" id="s3-note">
+                      <strong>ANA NH 7 · $890</strong><br />
+                      Nonstop SFO → HND<br />
+                      11:30 AM · 10h 45m
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <!-- SCENE 4: REAL EXPLAIN-ON-SCREEN TRANSLUCENT PAPER + SHADED 3D TURBOFAN -->
+            <div class="scene" id="scene-4">
+              <div class="s4-paper" id="s4-paper" title="Drag to rotate 3D model">
+                <div class="s4-paper-bar">
+                  <span class="win-lights"><i></i><i></i><i></i></span>
+                  <span>Hook · Explain on Screen — Turbofan Jet Engine (3D)</span>
+                  <span style="color:#fda4af;font-family:var(--font-mono);font-size:6.8px">DRAG TO ORBIT</span>
+                </div>
+                <canvas class="s4-canvas" id="s4-canvas"></canvas>
+                <div class="s4-caption">
+                  <span id="s4-narration">Beat 1/3: Titanium intake fan draws cold air into the nacelle…</span>
+                  <span style="color:#4ade80;font-family:var(--font-mono);font-size:7px">VOICE SYNC</span>
+                </div>
+              </div>
+            </div>
+
+          </div>
+
+          <!-- Authentic macOS Frosted Glass Dock -->
+          <div class="mac-dock" aria-hidden="true">
+            <span class="dock-app" style="background:linear-gradient(180deg,#38bdf8,#1d4ed8)">☺</span>
+            <span class="dock-app is-open" id="dock-0" style="background:linear-gradient(180deg,#60a5fa,#2563eb)">✉</span>
+            <span class="dock-app" style="background:linear-gradient(180deg,#ffffff,#e5e7eb);color:#dc2626">19</span>
+            <span class="dock-app" id="dock-1" style="background:linear-gradient(180deg,#38bdf8,#0284c7)">▤</span>
+            <span class="dock-app" id="dock-2" style="background:linear-gradient(180deg,#6366f1,#312e81)">L</span>
+            <span class="dock-app" id="dock-3" style="background:linear-gradient(180deg,#a855f7,#5b21b6)">A</span>
+            <span class="dock-app" style="background:linear-gradient(180deg,#facc15,#f59e0b);color:#422006">✎</span>
+            <span class="dock-app is-open" id="dock-4" style="background:#000000;border:1px solid rgba(255,255,255,0.35)">U</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- Right: Swinging Punched Paper Ticket Card -->
+      <aside class="ticket" id="case-ticket" aria-live="polite">
+        <span class="ticket-hole ticket-hole--tl" aria-hidden="true"></span>
+        <span class="ticket-hole ticket-hole--tr" aria-hidden="true"></span>
+        <span class="ticket-hole ticket-hole--bl" aria-hidden="true"></span>
+        <span class="ticket-hole ticket-hole--br" aria-hidden="true"></span>
+
+        <h2 id="ticket-title">LIVE VOICE</h2>
+        <div class="ticket-rows">
+          <div class="ticket-row"><span>SUPERPOWER</span><b id="ticket-r1">01 OF 05</b></div>
+          <div class="ticket-row"><span>WATCH IT DO</span><b id="ticket-r2">DRAFTS &amp; BOOKS LIVE</b></div>
+          <div class="ticket-row"><span>PRIVACY</span><b id="ticket-r3">VOICE-ONLY DEFAULT</b></div>
+        </div>
+      </aside>
+    </div>
+
+    <!-- Bottom Hero Action Bar + Auto-Cycling Progress Pills -->
+    <div class="hero-bottom-bar">
+      <div class="hero-cta-row">
+        <a class="cta-btn cta-btn--white" data-mac-dl href="../build/Hook.dmg" download="Hook.dmg">
+          <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M12 3v12" /><path d="m7 10 5 5 5-5" /><path d="M5 21h14" />
+          </svg>
+          Download for Mac (.dmg)
+        </a>
+        <a class="cta-btn cta-btn--dark" data-win-dl href="../dist/HookSetup_x64.exe" download="HookSetup_x64.exe">
+          <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M12 3v12" /><path d="m7 10 5 5 5-5" /><path d="M5 21h14" />
+          </svg>
+          Download for Windows (.exe)
+        </a>
+      </div>
+
+      <div class="hero-mode-pills" role="tablist" aria-label="Choose Live Demo">
+        <button class="mode-chip is-active" type="button" data-case="0">Voice<span class="mode-chip-bar"></span></button>
+        <button class="mode-chip" type="button" data-case="1">Screen Guide<span class="mode-chip-bar"></span></button>
+        <button class="mode-chip" type="button" data-case="2">Agents<span class="mode-chip-bar"></span></button>
+        <button class="mode-chip" type="button" data-case="3">Browser<span class="mode-chip-bar"></span></button>
+        <button class="mode-chip" type="button" data-case="4">3D Draw<span class="mode-chip-bar"></span></button>
+      </div>
+    </div>
+  </section>
+
+  <!-- =====================================================================
+       SECTION 1 — WARM CREAM PAPER PITCH
+       ===================================================================== -->
+  <section class="section-cream" id="why-hook">
+    <div class="section-inner">
+      <div class="section-head">
+        <div>
+          <div class="eyebrow">01 / Why Hook</div>
+          <h2 class="poster-title">STOP LIVING IN<br />CHAT TABS. <span class="script-accent">meet your notch</span></h2>
+        </div>
+        <p class="section-sub">
+          Hook is an ambient AI companion built for your actual desktop. Talk to it, show it your screen, hand it a job—it listens, thinks, acts, and tells you when it's done.
+        </p>
+      </div>
+
+      <div class="compare-grid">
+        <article class="pitch-card">
+          <span class="pitch-ribbon pitch-ribbon--blue">01 · Always One Word Away</span>
+          <div class="pitch-old">Assistants live in a browser tab</div>
+          <h3 class="pitch-new">Hook lives in your notch, right where you already work.</h3>
+          <p class="pitch-body">No switching windows, no copy-pasting context. Tap your shortcut or say "Hey Hook" from Figma, Slack, Mail, or your code editor.</p>
+        </article>
+
+        <article class="pitch-card">
+          <span class="pitch-ribbon pitch-ribbon--green">02 · Eyes Only When Asked</span>
+          <div class="pitch-old">They can't see what's on your screen</div>
+          <h3 class="pitch-new">Hook sees your screen—only with your permission.</h3>
+          <p class="pitch-body">Every chat starts voice-only. When you need help, Hook points directly at the button to click while your clicks pass straight through.</p>
+        </article>
+
+        <article class="pitch-card">
+          <span class="pitch-ribbon pitch-ribbon--coral">03 · Real Work, Safe Limits</span>
+          <div class="pitch-old">They answer, you still do all the clicking</div>
+          <h3 class="pitch-new">Hook finishes jobs in the background &amp; asks before risky steps.</h3>
+          <p class="pitch-body">Hand off inbox triage, research, Jira updates, or daily morning briefings—and approve emails or deletions with a single tap.</p>
+        </article>
+      </div>
+    </div>
+  </section>
+
+  <!-- =====================================================================
+       SECTION 2 — FIVE SUPERPOWERS · ONE GEMINI KEY
+       ===================================================================== -->
+  <section class="section-emerald" id="superpowers">
+    <div class="section-inner">
+      <div class="section-head">
+        <div>
+          <div class="eyebrow">02 / What It Does</div>
+          <h2 class="poster-title">FIVE SUPERPOWERS.<br />ONE TINY NOTCH. <span class="script-accent">all in one app</span></h2>
+        </div>
+        <p class="section-sub">
+          Voice, live screen guidance, background agents, browser control, and interactive 3D drawing—all built in and ready the moment you sign in.
+        </p>
+      </div>
+
+      <div class="power-bar">
+        <button class="power-pill" type="button" data-jump-case="0">
+          <span class="power-swatch" style="background:#3b82f6"></span>
+          <div><strong>Voice</strong><span>Natural barge-in</span></div>
+        </button>
+        <button class="power-pill" type="button" data-jump-case="1">
+          <span class="power-swatch" style="background:#10b981"></span>
+          <div><strong>Screen</strong><span>Flying pointers</span></div>
+        </button>
+        <button class="power-pill" type="button" data-jump-case="2">
+          <span class="power-swatch" style="background:#f59e0b"></span>
+          <div><strong>Agents</strong><span>Background jobs</span></div>
+        </button>
+        <button class="power-pill" type="button" data-jump-case="3">
+          <span class="power-swatch" style="background:#a855f7"></span>
+          <div><strong>Browser</strong><span>9 Chromium apps</span></div>
+        </button>
+        <button class="power-pill" type="button" data-jump-case="4">
+          <span class="power-swatch" style="background:#f43f5e"></span>
+          <div><strong>Draw</strong><span>Live 2D &amp; 3D</span></div>
+        </button>
+      </div>
+
+      <div class="video-bento">
+        <!-- CARD 1: VOICE BARGE-IN & CONSENT-ONLY VISION -->
+        <article class="v-card v-card--voice">
+          <div class="v-top-bar">
+            <span class="v-badge">Voice &amp; Vision</span>
+            <span class="v-live-tag"><i></i>Tap wave to interrupt</span>
+          </div>
+
+          <div class="v-stage vv-stage" id="vv-stage" title="Click to interrupt Hook mid-sentence">
+            <canvas class="vv-canvas" id="vv-canvas"></canvas>
+            <div class="vv-hud-top">
+              <span class="vv-pill" id="vv-pill">● HOOK SPEAKING</span>
+              <span class="vv-lock" id="vv-lock">🔒 Screen Off</span>
+            </div>
+            <div class="vv-viewfinder" id="vv-viewfinder" aria-hidden="true">
+              <div class="vv-vf-head"><span>WINDOW VIEW</span><span>+42%</span></div>
+              <div class="vv-bars">
+                <span style="height:36%"></span>
+                <span style="height:48%"></span>
+                <span style="height:42%"></span>
+                <span class="is-spike" style="height:96%"></span>
+                <span style="height:58%"></span>
+              </div>
+            </div>
+            <div class="vv-transcript" id="vv-transcript">Hook: "Your Q3 signups climbed steadily across…"</div>
+          </div>
+
+          <div>
+            <h3>JUST SPEAK.<br />INTERRUPT ANYTIME.</h3>
+            <p>Talk naturally while you work. Hook hears you over your speakers, stops the instant you jump in, and looks at your window only when you ask.</p>
+          </div>
+        </article>
+
+        <!-- CARD 2: BEAT-BY-BEAT 3D GRAVITY WELL & ORBIT DIAGRAM -->
+        <article class="v-card v-card--draw">
+          <div class="v-top-bar">
+            <span class="v-badge">Draw &amp; Guide</span>
+            <span class="v-live-tag"><i></i>Drag to orbit 3D</span>
+          </div>
+
+          <div class="v-stage dg-stage" id="dg-stage" title="Drag to spin the 3D gravity diagram">
+            <canvas class="dg-canvas" id="dg-canvas"></canvas>
+            <div class="dg-top">
+              <span class="dg-chip" id="dg-chip">3D SKETCH · GRAVITY WELL</span>
+              <span class="dg-chip" style="color:#f9a8d4;border-color:rgba(244,114,182,0.4)">LIVE VOICE</span>
+            </div>
+            <div class="dg-nar">
+              <span id="dg-nar-text">Step 1/3 · Sketching flat spacetime grid…</span>
+              <span class="dg-beat-dots" id="dg-dots" aria-hidden="true"><i class="is-on"></i><i></i><i></i></span>
+            </div>
+          </div>
+
+          <div>
+            <h3>EXPLAINS OUT LOUD<br />IN LIVE 3D.</h3>
+            <p>Ask how anything works and Hook sketches beat-by-beat diagrams or rotatable 3D models right over your screen while narrating every step.</p>
+          </div>
+        </article>
+
+        <!-- CARD 3: PARALLEL BACKGROUND AGENTS & MORNING BRIEFING NOTCH -->
+        <article class="v-card v-card--agents">
+          <div class="v-top-bar">
+            <span class="v-badge">Agents &amp; Daily</span>
+            <span class="v-live-tag"><i></i>Background flow</span>
+          </div>
+
+          <div class="v-stage ag-stage" id="ag-stage">
+            <div class="ag-notch-wrap">
+              <div class="ag-notch" id="ag-notch">
+                <span class="ag-notch-dot"></span>
+                <span id="ag-notch-text">3 background jobs running</span>
+              </div>
+            </div>
+
+            <div class="ag-jobs">
+              <div class="ag-job" id="ag-j1">
+                <span class="ag-ico" style="background:linear-gradient(135deg,#3b82f6,#1d4ed8)">✉</span>
+                <div class="ag-info">
+                  <b>Email Drafts · 3 replies</b>
+                  <div class="ag-bar"><i id="ag-b1"></i></div>
+                </div>
+                <span class="ag-pill" id="ag-p1">Queued</span>
+              </div>
+
+              <div class="ag-job" id="ag-j2">
+                <span class="ag-ico" style="background:linear-gradient(135deg,#a855f7,#6d28d9)">◎</span>
+                <div class="ag-info">
+                  <b>Browser Research · 5 tabs</b>
+                  <div class="ag-bar"><i id="ag-b2"></i></div>
+                </div>
+                <span class="ag-pill" id="ag-p2">Queued</span>
+              </div>
+
+              <div class="ag-job" id="ag-j3">
+                <span class="ag-ico" style="background:linear-gradient(135deg,#0ea5e9,#0369a1)">❖</span>
+                <div class="ag-info">
+                  <b>Jira Updates · Sprint 14</b>
+                  <div class="ag-bar"><i id="ag-b3"></i></div>
+                </div>
+                <span class="ag-pill" id="ag-p3">Queued</span>
+              </div>
+            </div>
+
+            <div class="ag-brief" id="ag-brief">
+              <div class="ag-brief-top"><span>☀ 8:00 AM DAILY BRIEFING</span><span>POPPED TO NOTCH</span></div>
+              <strong>3 drafts ready · 5 sources · 4 Jira tickets updated</strong>
+              <small>Next meeting at 10:00 AM — tap to review everything.</small>
+            </div>
+          </div>
+
+          <div>
+            <h3>HAND IT A JOB.<br />STAY IN FLOW.</h3>
+            <p>Delegate email drafts, browser research, Jira updates, and fresh daily morning briefings—results pop back into your notch the moment they're done.</p>
+          </div>
+        </article>
+      </div>
+
+      <div class="trust-banner" id="privacy">
+        <div class="trust-item">
+          <strong>Private by design.</strong>
+          <p>Sign in with Google or email and start immediately—your account and data stay encrypted end to end.</p>
+        </div>
+        <div class="trust-item">
+          <strong>Zero silent watching.</strong>
+          <p>Private apps stay completely off-limits, and Hook only looks at your screen when you ask.</p>
+        </div>
+        <div class="trust-item">
+          <strong>You approve risky steps.</strong>
+          <p>Sending emails, deleting files, or any sensitive action always waits for your one-tap Approve.</p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- =====================================================================
+       SECTION 3 — DUAL PUNCHED-TICKET DOWNLOAD HUB (MAC .DMG & WINDOWS .EXE)
+       ===================================================================== -->
+  <section class="section-download" id="download">
+    <div class="section-inner">
+      <div class="section-head">
+        <div>
+          <div class="eyebrow">03 / Download Hook</div>
+          <h2 class="poster-title">DOWNLOAD FOR MAC<br />OR WINDOWS. <span class="script-accent">ready in 60 secs</span></h2>
+        </div>
+        <p class="section-sub">
+          No terminal, no API keys, no setup. Grab the installer for your computer, sign in with Google or email, and say "Hey Hook."
+        </p>
+      </div>
+
+      <div class="dl-grid">
+        <!-- LEFT TICKET: HOOK FOR MAC (.DMG) -->
+        <article class="dl-ticket dl-ticket--client" id="download-mac">
+          <span class="dl-punch dl-punch--tl" aria-hidden="true"></span>
+          <span class="dl-punch dl-punch--tr" aria-hidden="true"></span>
+
+          <div>
+            <div class="dl-kicker-row">
+              <div class="dl-kicker" id="mac-kicker">Apple Silicon &amp; Intel · Version 1.0</div>
+              <span class="os-pill" id="mac-os-pill">Recommended for your Mac</span>
+            </div>
+            <h3 class="dl-heading">HOOK FOR MAC</h3>
+            <p class="dl-sub">
+              Blends right into your MacBook notch—ready for natural voice, live screen pointers, 3D explanations, and background tasks.
+            </p>
+          </div>
+
+          <div class="dl-box">
+            <div class="dl-meta">
+              <div><span>Installer</span><strong id="mac-filename">Hook.dmg</strong></div>
+              <div><span>Requires</span><strong>macOS 14.2+</strong></div>
+              <div><span id="mac-size-label">Updates</span><strong id="mac-size-val">Automatic</strong></div>
+            </div>
+
+            <ul class="dl-checks">
+              <li>
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6"><path d="m5 12 5 5L20 7" /></svg>
+                <span>Open <strong>Hook.dmg</strong> and drag Hook straight into Applications</span>
+              </li>
+              <li>
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6"><path d="m5 12 5 5L20 7" /></svg>
+                <span>Sign in with Google or email—everything works out of the box</span>
+              </li>
+              <li>
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6"><path d="m5 12 5 5L20 7" /></svg>
+                <span>Signed, notarized Mac app with silent automatic updates</span>
+              </li>
+            </ul>
+          </div>
+
+          <div class="dl-actions">
+            <a class="cta-btn cta-btn--cobalt" data-mac-dl href="../build/Hook.dmg" download="Hook.dmg">
+              <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M12 3v12" /><path d="m7 10 5 5 5-5" /><path d="M5 21h14" />
+              </svg>
+              <span>Download Hook.dmg</span>
+            </a>
+          </div>
+        </article>
+
+        <!-- RIGHT TICKET: HOOK FOR WINDOWS (.EXE) -->
+        <article class="dl-ticket dl-ticket--server" id="download-windows">
+          <span class="dl-punch dl-punch--tl" aria-hidden="true"></span>
+          <span class="dl-punch dl-punch--tr" aria-hidden="true"></span>
+
+          <div>
+            <div class="dl-kicker-row">
+              <div class="dl-kicker" id="win-kicker">Windows 10 &amp; 11 (64-bit) · Version 1.0</div>
+              <span class="os-pill" id="win-os-pill">Recommended for your PC</span>
+            </div>
+            <h3 class="dl-heading">HOOK FOR WINDOWS</h3>
+            <p class="dl-sub">
+              Anchors cleanly to the top edge of your Windows screen—same instant voice, on-screen guidance, 3D drawing, and background agents.
+            </p>
+          </div>
+
+          <div class="dl-box">
+            <div class="dl-meta">
+              <div><span>Installer</span><strong id="win-filename">HookSetup_x64.exe</strong></div>
+              <div><span>Requires</span><strong>Windows 10 / 11</strong></div>
+              <div><span id="win-size-label">Install</span><strong id="win-size-val">No Admin Needed</strong></div>
+            </div>
+
+            <ul class="dl-checks">
+              <li>
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6"><path d="m5 12 5 5L20 7" /></svg>
+                <span>Double-click <strong>HookSetup_x64.exe</strong> and finish in one click</span>
+              </li>
+              <li>
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6"><path d="m5 12 5 5L20 7" /></svg>
+                <span>Sign in with Google or email—zero keys or configuration required</span>
+              </li>
+              <li>
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6"><path d="m5 12 5 5L20 7" /></svg>
+                <span>Floating top-edge island with automatic background updates</span>
+              </li>
+            </ul>
+          </div>
+
+          <div class="dl-actions">
+            <a class="cta-btn cta-btn--mint" data-win-dl href="../dist/HookSetup_x64.exe" download="HookSetup_x64.exe">
+              <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M12 3v12" /><path d="m7 10 5 5 5-5" /><path d="M5 21h14" />
+              </svg>
+              <span>Download HookSetup_x64.exe</span>
+            </a>
+          </div>
+        </article>
+      </div>
+
+      <div class="browser-ribbon">
+        <div>
+          <h4>Works right inside Chrome, Arc, Brave, Edge, Vivaldi &amp; Opera</h4>
+          <p>Turn on browser integration in one click inside Hook's welcome flow—no manual extension installs needed.</p>
+        </div>
+        <span class="tag tag--mint" style="cursor:default;pointer-events:none">Included in the App</span>
+      </div>
+
+      <div class="notify-card" id="release-alerts">
+        <div class="notify-copy">
+          <h4>Get notified when new builds drop</h4>
+          <p>Leave your email and we'll ping you the moment fresh Mac &amp; Windows installers or new superpowers ship.</p>
+        </div>
+        <form class="notify-form" id="notify-form" novalidate>
+          <div class="notify-platforms" role="radiogroup" aria-label="Choose platform updates">
+            <button class="notify-plat is-active" type="button" data-notify-plat="all" aria-checked="true" role="radio">Mac &amp; Windows</button>
+            <button class="notify-plat" type="button" data-notify-plat="macos" aria-checked="false" role="radio">Mac (.dmg)</button>
+            <button class="notify-plat" type="button" data-notify-plat="windows" aria-checked="false" role="radio">Windows (.exe)</button>
+          </div>
+          <div class="notify-row">
+            <input class="notify-input" id="notify-email" type="email" autocomplete="email" placeholder="you@example.com" aria-label="Email address for release alerts" required />
+            <button class="cta-btn cta-btn--mint notify-submit" id="notify-submit" type="submit">Notify me</button>
+          </div>
+          <div class="notify-status" id="notify-status" role="status" aria-live="polite"></div>
+        </form>
+      </div>
+    </div>
+  </section>
+
+  <footer class="site-footer">
+    <div class="footer-inner">
+      <a class="tag tag--mint" href="#top">HOOK · SAY "HEY HOOK"</a>
+      <div class="footer-links">
+        <a href="#why-hook">Why Hook</a>
+        <a href="#superpowers">Superpowers</a>
+        <a href="/privacy">Privacy Policy</a>
+        <a href="/terms">Terms of Service</a>
+        <a href="#download-mac">Download for Mac</a>
+        <a href="#download-windows">Download for Windows</a>
+      </div>
+      <div class="footer-note">Hook · Ambient AI Desktop Companion</div>
+    </div>
+  </footer>
+
+  <div class="toast" id="toast" role="status" aria-live="polite">
+    <span class="tag-dot" aria-hidden="true"></span>
+    <span id="toast-msg">Copied!</span>
+  </div>
+
+  <script>
+    (() => {
+      const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+      /* Release entrance transforms once finished so hovers work smoothly */
+      document.querySelectorAll(".anim-tag, .anim-wordmark, .anim-script, .anim-laptop").forEach((el) => {
+        el.addEventListener("animationend", () => el.classList.add("anim-done"), { once: true });
+      });
+
+      /* Lanyard hover swing */
+      const lanyard = document.getElementById("lanyard-pass");
+      if (lanyard && !reducedMotion) {
+        lanyard.addEventListener("pointerenter", () => {
+          lanyard.classList.remove("is-swinging");
+          void lanyard.offsetWidth;
+          lanyard.classList.add("is-swinging");
+        });
+      }
+
+      /* Mobile drawer */
+      const burger = document.getElementById("burger-btn");
+      const drawer = document.getElementById("mobile-drawer");
+      const closeMenu = () => { document.body.classList.remove("menu-open"); burger.setAttribute("aria-expanded", "false"); };
+      burger.addEventListener("click", () => {
+        const open = document.body.classList.toggle("menu-open");
+        burger.setAttribute("aria-expanded", String(open));
+      });
+      drawer.querySelectorAll("a").forEach((a) => a.addEventListener("click", closeMenu));
+      document.addEventListener("keydown", (e) => { if (e.key === "Escape") closeMenu(); });
+      window.matchMedia("(min-width: 861px)").addEventListener("change", (e) => { if (e.matches) closeMenu(); });
+
+      /* Subtle 3D pointer tilt on the silver MacBook (desktop hover devices only) */
+      const rig = document.getElementById("laptop-rig");
+      const heroStage = document.getElementById("top");
+      if (!reducedMotion && window.matchMedia("(hover: hover) and (min-width: 900px)").matches) {
+        let tx = 0, ty = 0, cx = 0, cy = 0;
+        heroStage.addEventListener("pointermove", (e) => {
+          const r = heroStage.getBoundingClientRect();
+          tx = ((e.clientX - r.left) / r.width - 0.5) * 6;
+          ty = ((e.clientY - r.top) / r.height - 0.5) * -4.5;
+        });
+        heroStage.addEventListener("pointerleave", () => { tx = 0; ty = 0; });
+        const tiltLoop = () => {
+          cx += (tx - cx) * 0.09;
+          cy += (ty - cy) * 0.09;
+          if (rig.classList.contains("anim-done")) {
+            rig.style.transform = `rotateY(${cx.toFixed(2)}deg) rotateX(${cy.toFixed(2)}deg)`;
+          }
+          requestAnimationFrame(tiltLoop);
+        };
+        requestAnimationFrame(tiltLoop);
+      }
+
+      /* =====================================================================
+         SECTION 2: THREE BESPOKE CAPABILITY ANIMATIONS (DISTINCT FROM HERO)
+         ===================================================================== */
+      const bentoSection = document.getElementById("superpowers");
+      let bentoVisible = true;
+      if ("IntersectionObserver" in window && bentoSection) {
+        new IntersectionObserver(([e]) => { bentoVisible = e.isIntersecting; }, { rootMargin: "160px" }).observe(bentoSection);
+      }
+
+      /* 1. Voice & Vision: Live Barge-In Acoustic Wave + Consent-Only Viewfinder */
+      (() => {
+        const stage = document.getElementById("vv-stage");
+        const cv = document.getElementById("vv-canvas");
+        const pill = document.getElementById("vv-pill");
+        const lock = document.getElementById("vv-lock");
+        const vf = document.getElementById("vv-viewfinder");
+        const tr = document.getElementById("vv-transcript");
+        if (!cv || !stage) return;
+        const g = cv.getContext("2d");
+
+        // Phases: 0 = Hook speaking (eyes off), 1 = User barge-in interrupt, 2 = Consent-only vision snap
+        let phase = 0, phaseStart = performance.now();
+        const DUR = [2700, 1700, 2900];
+
+        const applyPhase = (p) => {
+          phase = p;
+          phaseStart = performance.now();
+          if (p === 0) {
+            pill.className = "vv-pill";
+            pill.textContent = "● HOOK SPEAKING";
+            lock.className = "vv-lock";
+            lock.textContent = "🔒 Screen Off";
+            vf.classList.remove("is-open");
+            tr.textContent = "Hook: \"Your Q3 signups climbed steadily across…\"";
+          } else if (p === 1) {
+            pill.className = "vv-pill is-interrupt";
+            pill.textContent = "⚡ INTERRUPTED · 0ms";
+            lock.className = "vv-lock";
+            lock.textContent = "🔒 Screen Off";
+            vf.classList.remove("is-open");
+            tr.textContent = "You: \"Hold on — look at this spike on my screen!\"";
+          } else {
+            pill.className = "vv-pill is-vision";
+            pill.textContent = "👁 LOOKING (ASKED)";
+            lock.className = "vv-lock is-eyes";
+            lock.textContent = "✓ Window Shared";
+            vf.classList.add("is-open");
+            tr.textContent = "Hook: \"Got it — Thursday jumped +42% right after launch.\"";
+          }
+        };
+
+        stage.addEventListener("click", () => applyPhase(phase === 1 ? 2 : 1));
+        applyPhase(reducedMotion ? 2 : 0);
+
+        const render = (now) => {
+          if (bentoVisible) {
+            if (!reducedMotion && now - phaseStart >= DUR[phase]) {
+              applyPhase((phase + 1) % 3);
+            }
+            const dpr = Math.min(window.devicePixelRatio || 1, 2);
+            const r = cv.getBoundingClientRect();
+            if (r.width > 0 && (cv.width !== Math.round(r.width * dpr) || cv.height !== Math.round(r.height * dpr))) {
+              cv.width = Math.round(r.width * dpr);
+              cv.height = Math.round(r.height * dpr);
+            }
+            g.setTransform(dpr, 0, 0, dpr, 0, 0);
+            const W = r.width, H = r.height;
+            g.clearRect(0, 0, W, H);
+
+            // Subtle equalizer grid
+            g.strokeStyle = "rgba(148,163,184,0.08)";
+            g.lineWidth = 1;
+            const midY = H * 0.52;
+            g.beginPath(); g.moveTo(0, midY); g.lineTo(W, midY); g.stroke();
+
+            const t = now * 0.0038;
+            const elapsed = (now - phaseStart) / 1000;
+
+            // Hook's blue voice ribbon (active in phase 0, instantly muted flat line in phase 1, soft emerald pulse in phase 2)
+            const hookAmp = phase === 0 ? 28 : phase === 1 ? Math.max(1.5, 18 * Math.exp(-elapsed * 9)) : 12;
+            const hookCol = phase === 2 ? "rgba(52, 211, 153, 0.85)" : phase === 1 ? "rgba(96, 165, 250, 0.28)" : "rgba(96, 165, 250, 0.92)";
+            for (let layer = 0; layer < 3; layer++) {
+              g.beginPath();
+              g.strokeStyle = layer === 0 ? hookCol : phase === 2 ? "rgba(52,211,153,0.28)" : "rgba(59,130,246,0.26)";
+              g.lineWidth = layer === 0 ? 2.4 : 1.2;
+              const maxX = phase === 2 ? W * 0.58 : W;
+              for (let x = 8; x < maxX - 8; x += 3) {
+                const env = Math.sin(((x - 8) / (maxX - 16)) * Math.PI);
+                const y = midY + Math.sin(x * 0.042 - t * (1.2 + layer * 0.25) + layer) * hookAmp * env * (0.72 + 0.28 * Math.cos(x * 0.015 + t));
+                x === 8 ? g.moveTo(x, y) : g.lineTo(x, y);
+              }
+              g.stroke();
+            }
+
+            // User barge-in amber voice burst in phase 1
+            if (phase === 1) {
+              const burstR = Math.min(82, 16 + elapsed * 95);
+              g.strokeStyle = `rgba(251, 146, 60, ${Math.max(0.12, 0.85 - elapsed * 0.45)})`;
+              g.lineWidth = 2;
+              g.beginPath(); g.arc(W * 0.5, midY, burstR, 0, Math.PI * 2); g.stroke();
+
+              g.beginPath();
+              g.strokeStyle = "#fb923c";
+              g.lineWidth = 2.6;
+              for (let x = 14; x < W - 14; x += 3) {
+                const env = Math.sin(((x - 14) / (W - 28)) * Math.PI);
+                const y = midY + Math.sin(x * 0.075 + t * 2.4) * 32 * env * (0.65 + 0.35 * Math.sin(x * 0.03 - t * 3));
+                x === 14 ? g.moveTo(x, y) : g.lineTo(x, y);
+              }
+              g.stroke();
+            }
+
+            // Scanning beam connecting waveform to the consent-only chart viewfinder in phase 2
+            if (phase === 2) {
+              g.strokeStyle = "rgba(52, 211, 153, 0.55)";
+              g.setLineDash([4, 4]);
+              g.lineWidth = 1.4;
+              g.beginPath();
+              g.moveTo(W * 0.54, midY);
+              g.lineTo(W - 140, H - 72);
+              g.stroke();
+              g.setLineDash([]);
+            }
+          }
+          requestAnimationFrame(render);
+        };
+        requestAnimationFrame(render);
+      })();
+
+      /* 2. Draw & Guide: Beat-by-Beat 3D Gravity Well & Orbiting Planet (Drag to Orbit!) */
+      (() => {
+        const stage = document.getElementById("dg-stage");
+        const cv = document.getElementById("dg-canvas");
+        const nar = document.getElementById("dg-nar-text");
+        const dots = [...document.querySelectorAll("#dg-dots i")];
+        if (!cv || !stage) return;
+        const g = cv.getContext("2d");
+
+        let yaw = 0.52, pitch = 0.56, drag = false, lx = 0, ly = 0;
+        let cycleStart = performance.now();
+        const CYCLE_MS = 8400;
+
+        stage.addEventListener("pointerdown", (e) => { drag = true; lx = e.clientX; ly = e.clientY; });
+        window.addEventListener("pointermove", (e) => {
+          if (!drag) return;
+          yaw += (e.clientX - lx) * 0.012;
+          pitch = Math.max(0.2, Math.min(1.15, pitch + (e.clientY - ly) * 0.01));
+          lx = e.clientX; ly = e.clientY;
+        });
+        window.addEventListener("pointerup", () => { drag = false; });
+
+        const render = (now) => {
+          if (bentoVisible) {
+            const dpr = Math.min(window.devicePixelRatio || 1, 2);
+            const r = cv.getBoundingClientRect();
+            if (r.width > 0 && (cv.width !== Math.round(r.width * dpr) || cv.height !== Math.round(r.height * dpr))) {
+              cv.width = Math.round(r.width * dpr);
+              cv.height = Math.round(r.height * dpr);
+            }
+            g.setTransform(dpr, 0, 0, dpr, 0, 0);
+            const W = r.width, H = r.height;
+            g.clearRect(0, 0, W, H);
+
+            if (!drag && !reducedMotion) yaw += 0.008;
+            const prog = reducedMotion ? 1 : ((now - cycleStart) % CYCLE_MS) / CYCLE_MS;
+
+            // 3 smooth story beats: 0..0.33 sketch grid, 0.33..0.66 curve spacetime with sun, 0.66..1.0 orbit + velocity arrow
+            const beat = prog < 0.3 ? 0 : prog < 0.6 ? 1 : 2;
+            const gridDraw = Math.min(1, prog / 0.28);
+            const wellDepth = beat === 0 ? 0 : Math.min(1, (prog - 0.3) / 0.22);
+            const orbitAlpha = beat < 2 ? 0 : Math.min(1, (prog - 0.6) / 0.14);
+
+            dots.forEach((d, i) => d.classList.toggle("is-on", i === beat));
+            nar.textContent =
+              beat === 0 ? "Step 1/3 · Sketching spacetime mesh grid…" :
+              beat === 1 ? "Step 2/3 · Mass bends space into a gravity well…" :
+                           "Step 3/3 · Velocity vector holds planet in orbit.";
+
+            const cx = W * 0.5, cy = H * 0.45, sc = Math.min(W, H) * 0.46;
+            const cy1 = Math.cos(yaw), sy1 = Math.sin(yaw);
+            const cx1 = Math.cos(pitch), sx1 = Math.sin(pitch);
+
+            const proj = (x, y, z) => {
+              const rx = x * cy1 - z * sy1;
+              const rz = x * sy1 + z * cy1;
+              const ry = y * cx1 - rz * sx1;
+              const rz2 = y * sx1 + rz * cx1;
+              const p = 3.2 / (3.9 + rz2);
+              return [cx + rx * sc * p, cy + ry * sc * p, p];
+            };
+
+            const dip = (x, z) => {
+              const d = Math.hypot(x, z);
+              return wellDepth * (0.98 / (0.42 + d * d * 2.1));
+            };
+
+            // Draw glowing curved 3D spacetime mesh (radial + rings) progressively
+            const N = 8;
+            g.lineWidth = 1;
+            const maxLines = Math.max(1, Math.ceil((N + 1) * gridDraw));
+            for (let i = 0; i < maxLines; i++) {
+              const u = -1.25 + (i / N) * 2.5;
+              g.strokeStyle = "rgba(167, 139, 250, 0.34)";
+              g.beginPath();
+              for (let s = 0; s <= 24; s++) {
+                const v = -1.25 + (s / 24) * 2.5;
+                const [px, py] = proj(u, dip(u, v) - 0.12, v);
+                s === 0 ? g.moveTo(px, py) : g.lineTo(px, py);
+              }
+              g.stroke();
+
+              g.beginPath();
+              for (let s = 0; s <= 24; s++) {
+                const v = -1.25 + (s / 24) * 2.5;
+                const [px, py] = proj(v, dip(v, u) - 0.12, u);
+                s === 0 ? g.moveTo(px, py) : g.lineTo(px, py);
+              }
+              g.stroke();
+            }
+
+            // Glowing Golden Sun sitting in the gravity well (Beat 2+)
+            if (wellDepth > 0.05) {
+              const [sx, sy] = proj(0, dip(0, 0) * 0.42 - 0.18, 0);
+              const sunR = 13 * Math.min(1, wellDepth * 1.3);
+              const glow = g.createRadialGradient(sx, sy, 2, sx, sy, sunR * 2.7);
+              glow.addColorStop(0, "rgba(253, 224, 71, 0.95)");
+              glow.addColorStop(0.42, "rgba(251, 146, 60, 0.55)");
+              glow.addColorStop(1, "rgba(251, 146, 60, 0)");
+              g.fillStyle = glow;
+              g.beginPath(); g.arc(sx, sy, sunR * 2.7, 0, Math.PI * 2); g.fill();
+              g.fillStyle = "#fef08a";
+              g.beginPath(); g.arc(sx, sy, sunR, 0, Math.PI * 2); g.fill();
+            }
+
+            // Orbit Ring + Cyan Planet + Tangent Velocity Arrow (Beat 3)
+            if (orbitAlpha > 0.02) {
+              g.globalAlpha = orbitAlpha;
+              const orbR = 0.88;
+              g.strokeStyle = "rgba(56, 189, 248, 0.55)";
+              g.setLineDash([4, 3]);
+              g.lineWidth = 1.4;
+              g.beginPath();
+              for (let k = 0; k <= 40; k++) {
+                const a = (k / 40) * Math.PI * 2;
+                const x = Math.cos(a) * orbR, z = Math.sin(a) * orbR;
+                const [px, py] = proj(x, dip(x, z) - 0.2, z);
+                k === 0 ? g.moveTo(px, py) : g.lineTo(px, py);
+              }
+              g.stroke();
+              g.setLineDash([]);
+
+              const ang = now * 0.0017;
+              const px3 = Math.cos(ang) * orbR, pz3 = Math.sin(ang) * orbR;
+              const py3 = dip(px3, pz3) - 0.2;
+              const [ex, ey] = proj(px3, py3, pz3);
+
+              // Tangent velocity vector arrow with crisp geometric arrowhead
+              const vx = px3 - Math.sin(ang) * 0.38, vz = pz3 + Math.cos(ang) * 0.38;
+              const [tx, ty] = proj(vx, py3, vz);
+              const vAng = Math.atan2(ty - ey, tx - ex);
+              g.strokeStyle = "#f472b6";
+              g.lineWidth = 2;
+              g.beginPath(); g.moveTo(ex, ey); g.lineTo(tx, ty); g.stroke();
+              g.fillStyle = "#f472b6";
+              g.beginPath();
+              g.moveTo(tx, ty);
+              g.lineTo(tx - 6 * Math.cos(vAng - 0.5), ty - 6 * Math.sin(vAng - 0.5));
+              g.lineTo(tx - 6 * Math.cos(vAng + 0.5), ty - 6 * Math.sin(vAng + 0.5));
+              g.closePath();
+              g.fill();
+              g.font = "700 8.5px 'JetBrains Mono', monospace";
+              g.fillText("v (orbit)", tx + 5, ty - 2);
+
+              // Planet sphere
+              g.fillStyle = "#38bdf8";
+              g.beginPath(); g.arc(ex, ey, 6.2, 0, Math.PI * 2); g.fill();
+              g.strokeStyle = "#ffffff";
+              g.lineWidth = 1.2;
+              g.stroke();
+              g.globalAlpha = 1;
+            }
+          }
+          requestAnimationFrame(render);
+        };
+        requestAnimationFrame(render);
+      })();
+
+      /* 3. Agents & Daily: Parallel Background Jobs + Top-Notch Morning Briefing Pop-In */
+      (() => {
+        const notch = document.getElementById("ag-notch");
+        const nText = document.getElementById("ag-notch-text");
+        const brief = document.getElementById("ag-brief");
+        const jobs = [1, 2, 3].map((i) => ({
+          el: document.getElementById(`ag-j${i}`),
+          bar: document.getElementById(`ag-b${i}`),
+          pill: document.getElementById(`ag-p${i}`),
+        }));
+        if (!notch || !brief) return;
+
+        const doneLabels = ["✓ 3 Drafts", "✓ 5 Sources", "✓ 4 Updated"];
+        const runLabels = ["Drafting…", "Scanning…", "Syncing…"];
+        let tmrs = [];
+        const runLater = (ms, fn) => { const t = setTimeout(fn, ms); tmrs.push(t); };
+
+        const runCycle = () => {
+          tmrs.forEach(clearTimeout); tmrs = [];
+          notch.classList.remove("is-pop");
+          nText.textContent = "3 background jobs running";
+          brief.classList.remove("is-open");
+
+          jobs.forEach((j) => {
+            j.el.className = "ag-job";
+            j.bar.style.transition = "none";
+            j.bar.style.width = "0%";
+            j.pill.textContent = "Queued";
+          });
+
+          if (reducedMotion) {
+            jobs.forEach((j, i) => { j.el.className = "ag-job is-done"; j.bar.style.width = "100%"; j.pill.textContent = doneLabels[i]; });
+            notch.classList.add("is-pop");
+            nText.textContent = "All done · Morning Briefing";
+            brief.classList.add("is-open");
+            return;
+          }
+
+          runLater(180, () => {
+            jobs.forEach((j, idx) => {
+              runLater(idx * 550, () => {
+                j.el.className = "ag-job is-running";
+                j.pill.textContent = runLabels[idx];
+                j.bar.style.transition = "width 1.25s cubic-bezier(0.16, 1, 0.3, 1), background 0.3s";
+                void j.bar.offsetWidth;
+                j.bar.style.width = "100%";
+              });
+              runLater(idx * 550 + 1350, () => {
+                j.el.className = "ag-job is-done";
+                j.pill.textContent = doneLabels[idx];
+              });
+            });
+          });
+
+          runLater(3050, () => {
+            notch.classList.add("is-pop");
+            nText.textContent = "Done · Daily Briefing ready";
+            brief.classList.add("is-open");
+          });
+
+          runLater(6800, runCycle);
+        };
+
+        runCycle();
+      })();
+
+      /* Live clock in MacBook menu bar */
+      const clockEl = document.getElementById("screen-clock");
+      const tickClock = () => { clockEl.textContent = new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }); };
+      tickClock(); setInterval(tickClock, 30000);
+
+      /* =====================================================================
+         CHOREOGRAPHED 5-SCENE LIVE ACTION ENGINE INSIDE THE MACBOOK
+         ===================================================================== */
+      const META = [
+        {
+          theme: "voice", key: "// live voice",
+          desc: "— watch Hook hear you, draft two investor replies, and book your 2 PM calendar slot automatically.",
+          ticket: "LIVE VOICE", r1: "01 OF 05", r2: "DRAFTS & BOOKS LIVE", r3: "VOICE-ONLY DEFAULT"
+        },
+        {
+          theme: "guide", key: "// screen guide",
+          desc: "— Hook's pointer flies straight onto the exact button, circles it, and watches you export your PDF.",
+          ticket: "SCREEN GUIDE", r1: "02 OF 05", r2: "FLYING POINTER LIVE", r3: "CONSENT-ONLY VISION"
+        },
+        {
+          theme: "agents", key: "// background agents",
+          desc: "— watch Hook knock out inbox triage and Jira updates in the background, then pause for your Approve tap.",
+          ticket: "BG AGENTS", r1: "03 OF 05", r2: "TICKS STEPS & ASKS", r3: "ONE-TAP APPROVAL"
+        },
+        {
+          theme: "browser", key: "// browser ai",
+          desc: "— Hook scans live tabs inside Arc, spots the cheapest nonstop flight, and saves it right to Notes.",
+          ticket: "BROWSER AI", r1: "04 OF 05", r2: "SCANS TABS → NOTES", r3: "9 CHROMIUM BROWSERS"
+        },
+        {
+          theme: "draw", key: "// live 3D drawing",
+          desc: "— Hook sketches a live, rotatable 3D jet turbine right over your screen while explaining every beat out loud.",
+          ticket: "3D CANVAS", r1: "05 OF 05", r2: "ROTATE & NARRATE 3D", r3: "DRAG MODEL TO SPIN"
+        }
+      ];
+
+      const notchEl = document.getElementById("mac-notch");
+      const notchText = document.getElementById("notch-text");
+      const notchWave = document.getElementById("notch-wave");
+      const screenEl = document.getElementById("laptop-screen");
+      const flashEl = document.getElementById("screen-flash");
+      const ticketEl = document.getElementById("case-ticket");
+      const chips = [...document.querySelectorAll(".mode-chip")];
+      const scenes = [0, 1, 2, 3, 4].map((i) => document.getElementById(`scene-${i}`));
+
+      let activeIdx = 0;
+      let timers = [];
+      let autoTimer = null;
+
+      const after = (ms, fn) => { const t = setTimeout(fn, ms); timers.push(t); return t; };
+      const clearTimers = () => { timers.forEach(clearTimeout); timers = []; };
+
+      const setNotch = (phase, text, showWave) => {
+        notchEl.dataset.phase = phase;
+        notchText.textContent = text;
+        notchWave.style.display = showWave ? "inline-flex" : "none";
+      };
+
+      const APP_NAMES = ["Mail", "Keynote", "Linear", "Arc", "Hook 3D"];
+
+      /* Scene 0: Apple Mail live-types a reply + Apple Calendar books 2:00 PM */
+      function playScene0() {
+        const who = document.getElementById("s0-who");
+        const line = document.getElementById("s0-line");
+        const chip = document.getElementById("s0-chip");
+        const typed = document.getElementById("s0-typed");
+        const t1 = document.getElementById("s0-t1");
+        const cnt = document.getElementById("s0-draft-cnt");
+        const cal = document.getElementById("s0-cal");
+
+        const fullMsg = "Hi Maya — thanks for reviewing Q3. I've locked 2 PM today and attached the updated deck. — Soham";
+        t1.classList.remove("is-replied");
+        cnt.textContent = "0";
+        cal.classList.remove("is-in");
+        chip.className = "mail-status-chip"; chip.textContent = "Reading…";
+        typed.textContent = "";
+        who.className = "cap-badge"; who.textContent = "YOU";
+        line.textContent = "\"Draft a reply to Maya and lock 2 PM on my calendar.\"";
+        setNotch("listening", "Listening · \"Hey Hook\"", true);
+
+        after(950, () => {
+          setNotch("working", "Writing in Apple Mail…", false);
+          chip.className = "mail-status-chip is-typing"; chip.textContent = "Drafting…";
+          const words = fullMsg.split(" ");
+          words.forEach((w, i) => {
+            after(i * 105, () => {
+              typed.textContent = words.slice(0, i + 1).join(" ") + (i < words.length - 1 ? "▍" : "");
+            });
+          });
+        });
+
+        after(3150, () => {
+          chip.className = "mail-status-chip is-ready"; chip.textContent = "✓ Draft Saved";
+          t1.classList.add("is-replied");
+          cnt.textContent = "1";
+          cal.classList.add("is-in");
+          who.className = "cap-badge cap-badge--hook"; who.textContent = "HOOK";
+          line.textContent = "\"Drafted Maya's reply in Mail and booked 2 PM on Calendar.\"";
+          setNotch("done", "Done · Mail & Calendar updated", false);
+        });
+      }
+
+      /* Scene 1: Real Apple Keynote + Flying Pointer clicks Export PDF → Sheet drops */
+      function playScene1() {
+        const cur = document.getElementById("s1-cursor");
+        const tgt = document.getElementById("s1-target");
+        const rip = document.getElementById("s1-ripple");
+        const sheet = document.getElementById("s1-sheet");
+        const bar = document.getElementById("s1-bar");
+        const stitle = document.getElementById("s1-sheet-title");
+        const line = document.getElementById("s1-line");
+
+        cur.className = "hook-cursor";
+        tgt.className = "kn-btn kn-btn--target";
+        rip.className = "click-ripple";
+        sheet.classList.remove("is-open");
+        bar.classList.remove("is-full");
+        stitle.textContent = "Exporting Hook-Series-A.pdf…";
+        line.textContent = "\"Follow my pointer—click Export PDF in the top toolbar.\"";
+        setNotch("listening", "Guided Tour · Keynote", true);
+
+        after(700, () => {
+          cur.classList.add("is-at-target");
+          tgt.classList.add("is-lit");
+        });
+        after(2100, () => {
+          cur.classList.add("is-clicking");
+          rip.classList.add("is-pop");
+          tgt.classList.remove("is-lit"); tgt.classList.add("is-clicked");
+          sheet.classList.add("is-open");
+          setNotch("working", "Exporting PDF…", false);
+          after(180, () => bar.classList.add("is-full"));
+        });
+        after(3500, () => {
+          cur.classList.remove("is-clicking");
+          stitle.textContent = "✓ Saved Hook-Series-A.pdf to Desktop";
+          line.textContent = "\"All set—your exported deck is on your Desktop.\"";
+          setNotch("done", "Guide Complete ✓", false);
+        });
+      }
+
+      /* Scene 2: Real Linear Workspace + Authentic Floating Hook Notch Approval */
+      function approveAgentDemo() {
+        const card = document.getElementById("s2-approve-card");
+        const btn = document.getElementById("s2-approve-btn");
+        card.classList.add("is-approved");
+        document.getElementById("s2-app-tag").textContent = "APPROVED · SENT";
+        document.getElementById("s2-app-tag").style.color = "#4ade80";
+        document.getElementById("s2-app-title").textContent = "✓ 3 investor replies sent cleanly!";
+        document.getElementById("s2-app-sub").textContent = "Linear & Mail are both up to date.";
+        btn.textContent = "Sent ✓";
+        setNotch("done", "Done · 3 replies sent", false);
+      }
+      document.getElementById("s2-approve-btn").addEventListener("click", (e) => {
+        e.stopPropagation();
+        approveAgentDemo();
+      });
+
+      function playScene2() {
+        const s1 = document.getElementById("s2-st1"), b1 = document.getElementById("s2-st1-b");
+        const s2 = document.getElementById("s2-st2"), b2 = document.getElementById("s2-st2-b");
+        const s3 = document.getElementById("s2-st3"), b3 = document.getElementById("s2-st3-b");
+        const card = document.getElementById("s2-approve-card");
+        const btn = document.getElementById("s2-approve-btn");
+
+        s1.className = "lin-row is-active"; b1.textContent = "Running…";
+        s2.className = "lin-row"; b2.textContent = "Todo";
+        s3.className = "lin-row"; b3.textContent = "Todo";
+        card.className = "notch-approve-pop";
+        document.getElementById("s2-app-tag").textContent = "NEEDS APPROVAL · MAIL";
+        document.getElementById("s2-app-tag").style.color = "#fbbf24";
+        document.getElementById("s2-app-title").textContent = "Send 3 drafted replies to Maya & Alex?";
+        document.getElementById("s2-app-sub").textContent = "Hook always pauses before sending email.";
+        btn.textContent = "Approve";
+        setNotch("working", "Agents · Updating Linear", false);
+
+        after(1000, () => {
+          s1.className = "lin-row is-done"; b1.textContent = "✓ Done";
+          s2.className = "lin-row is-active"; b2.textContent = "Closing…";
+        });
+        after(2100, () => {
+          s2.className = "lin-row is-done"; b2.textContent = "✓ Done";
+          s3.className = "lin-row is-active"; b3.textContent = "Drafting…";
+        });
+        after(3100, () => {
+          s3.className = "lin-row is-done"; b3.textContent = "✓ Ready";
+          card.classList.add("is-open");
+          setNotch("working", "Needs Approval · Tap OK", false);
+        });
+        after(5300, () => {
+          if (!card.classList.contains("is-approved")) approveAgentDemo();
+        });
+      }
+
+      /* Scene 3: Real Arc Browser Google Flights + Apple Notes */
+      function playScene3() {
+        const tabs = [1, 2, 3].map((n) => document.getElementById(`s3-t${n}`));
+        const f2 = document.getElementById("s3-f2");
+        const beam = document.getElementById("s3-beam");
+        const note = document.getElementById("s3-note");
+        const line = document.getElementById("s3-line");
+
+        tabs.forEach((t, i) => t.classList.toggle("is-on", i === 0));
+        f2.classList.remove("is-winner");
+        beam.classList.add("is-scanning");
+        note.classList.remove("is-in");
+        line.textContent = "\"Checking nonstop flights in Arc and saving the best to Notes…\"";
+        setNotch("working", "Arc · Comparing 3 flights", false);
+
+        after(1050, () => { tabs[0].classList.remove("is-on"); tabs[1].classList.add("is-on"); });
+        after(2050, () => { tabs[1].classList.remove("is-on"); tabs[2].classList.add("is-on"); });
+        after(2950, () => {
+          tabs[2].classList.remove("is-on"); tabs[1].classList.add("is-on");
+          beam.classList.remove("is-scanning");
+          f2.classList.add("is-winner");
+          note.classList.add("is-in");
+          line.textContent = "\"Saved ANA NH 7 ($890 nonstop) right into Apple Notes.\"";
+          setNotch("done", "Saved $890 Flight to Notes", false);
+        });
+      }
+
+      /* Scene 4: Lit, Shaded, Translucent-Nacelle 3D Turbofan on Drafting Paper */
+      const canvas = document.getElementById("s4-canvas");
+      const paper = document.getElementById("s4-paper");
+      const ctx = canvas.getContext("2d");
+      let rotY = 0.42, rotX = 0.24, dragging = false, lastX = 0, lastY = 0, buildProg = 0;
+
+      paper.addEventListener("pointerdown", (e) => { dragging = true; lastX = e.clientX; lastY = e.clientY; e.stopPropagation(); });
+      window.addEventListener("pointermove", (e) => {
+        if (!dragging) return;
+        rotY += (e.clientX - lastX) * 0.012;
+        rotX += (e.clientY - lastY) * 0.01;
+        lastX = e.clientX; lastY = e.clientY;
+      });
+      window.addEventListener("pointerup", () => { dragging = false; });
+
+      function draw3D() {
+        if (activeIdx === 4) {
+          const dpr = Math.min(window.devicePixelRatio || 1, 2);
+          const rect = canvas.getBoundingClientRect();
+          if (rect.width > 0 && (canvas.width !== Math.round(rect.width * dpr) || canvas.height !== Math.round(rect.height * dpr))) {
+            canvas.width = Math.round(rect.width * dpr);
+            canvas.height = Math.round(rect.height * dpr);
+          }
+          ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+          const W = rect.width, H = rect.height;
+          ctx.clearRect(0, 0, W, H);
+
+          // Crisp engineering paper grid
+          ctx.strokeStyle = "rgba(255,255,255,0.055)";
+          ctx.lineWidth = 1;
+          for (let gx = 18; gx < W; gx += 22) { ctx.beginPath(); ctx.moveTo(gx, 0); ctx.lineTo(gx, H); ctx.stroke(); }
+          for (let gy = 18; gy < H; gy += 22) { ctx.beginPath(); ctx.moveTo(0, gy); ctx.lineTo(W, gy); ctx.stroke(); }
+
+          if (!dragging && !reducedMotion) rotY += 0.012;
+          buildProg = Math.min(1, buildProg + 0.016);
+
+          const cx = W * 0.5, cy = H * 0.46, sc = Math.min(W, H) * 0.4;
+          const cy1 = Math.cos(rotY), sy1 = Math.sin(rotY);
+          const cx1 = Math.cos(rotX), sx1 = Math.sin(rotX);
+
+          const proj = (x, y, z) => {
+            const rx = x * cy1 - z * sy1;
+            const rz = x * sy1 + z * cy1;
+            const ry = y * cx1 - rz * sx1;
+            const rz2 = y * sx1 + rz * cx1;
+            const p = 2.9 / (3.4 + rz2);
+            return [cx + rx * sc * p, cy + ry * sc * p, rz2];
+          };
+
+          // Translucent glass nacelle casing ribs connecting Intake -> Exhaust
+          if (buildProg > 0.25) {
+            ctx.strokeStyle = "rgba(148, 163, 184, 0.28)";
+            ctx.lineWidth = 1;
+            for (let k = 0; k < 12; k++) {
+              const a = (k / 12) * Math.PI * 2;
+              const pA = proj(-1.12, Math.cos(a) * 0.78, Math.sin(a) * 0.78);
+              const pB = proj(0.25, Math.cos(a) * 0.68, Math.sin(a) * 0.68);
+              const pC = proj(1.05, Math.cos(a) * 0.42, Math.sin(a) * 0.42);
+              ctx.beginPath(); ctx.moveTo(pA[0], pA[1]); ctx.lineTo(pB[0], pB[1]); ctx.lineTo(pC[0], pC[1]); ctx.stroke();
+            }
+          }
+
+          // Glowing combustor heat core
+          if (buildProg > 0.55) {
+            const corePt = proj(0.25, 0, 0);
+            const g = ctx.createRadialGradient(corePt[0], corePt[1], 2, corePt[0], corePt[1], 36);
+            g.addColorStop(0, "rgba(251, 146, 60, 0.78)");
+            g.addColorStop(0.5, "rgba(239, 68, 68, 0.28)");
+            g.addColorStop(1, "rgba(239, 68, 68, 0)");
+            ctx.fillStyle = g;
+            ctx.beginPath(); ctx.arc(corePt[0], corePt[1], 36, 0, Math.PI * 2); ctx.fill();
+          }
+
+          const rings = [
+            { x: -1.12, r: 0.78, col: "#60a5fa", fill: "rgba(96,165,250,0.14)", label: "Intake Fan", side: -1, at: 0.08 },
+            { x: -0.45, r: 0.58, col: "#34d399", fill: "rgba(52,211,153,0.16)", label: "Compressor", side: 1, at: 0.3 },
+            { x: 0.25,  r: 0.66, col: "#fb923c", fill: "rgba(251,146,60,0.2)",  label: "Combustor", side: -1, at: 0.55 },
+            { x: 1.05,  r: 0.4,  col: "#f43f5e", fill: "rgba(244,63,94,0.18)",  label: "Exhaust Nozzle", side: 1, at: 0.76 }
+          ];
+
+          rings.forEach((rg) => {
+            if (buildProg < rg.at) return;
+            const alpha = Math.min(1, (buildProg - rg.at) * 5);
+            ctx.globalAlpha = alpha;
+
+            // Shaded disc fill
+            ctx.fillStyle = rg.fill;
+            ctx.strokeStyle = rg.col;
+            ctx.lineWidth = 1.9;
+            ctx.beginPath();
+            const segs = 32;
+            for (let i = 0; i <= segs; i++) {
+              const a = (i / segs) * Math.PI * 2;
+              const [px, py] = proj(rg.x, Math.cos(a) * rg.r, Math.sin(a) * rg.r);
+              i === 0 ? ctx.moveTo(px, py) : ctx.lineTo(px, py);
+            }
+            ctx.closePath();
+            ctx.fill();
+            ctx.stroke();
+
+            // Metallic spinning turbine blades
+            ctx.lineWidth = 1.25;
+            const blades = rg.x < 0 ? 12 : 8;
+            for (let b = 0; b < blades; b++) {
+              const a = (b / blades) * Math.PI * 2 + rotY * 2.2;
+              const [p0x, p0y] = proj(rg.x, 0, 0);
+              const [p1x, p1y] = proj(rg.x, Math.cos(a) * rg.r, Math.sin(a) * rg.r);
+              ctx.beginPath(); ctx.moveTo(p0x, p0y); ctx.lineTo(p1x, p1y); ctx.stroke();
+            }
+
+            // Crisp leader line + pill callout
+            const [ax, ay] = proj(rg.x, rg.side * rg.r, 0);
+            const ly = ay + rg.side * 16;
+            const lx = ax + (rg.x < 0 ? -10 : 10);
+            ctx.strokeStyle = "rgba(255,255,255,0.55)";
+            ctx.lineWidth = 1;
+            ctx.beginPath(); ctx.moveTo(ax, ay); ctx.lineTo(lx, ly); ctx.stroke();
+            ctx.fillStyle = rg.col;
+            ctx.beginPath(); ctx.arc(ax, ay, 2.3, 0, Math.PI * 2); ctx.fill();
+            ctx.fillStyle = "#ffffff";
+            ctx.font = "700 8.5px 'Inter Tight', sans-serif";
+            ctx.textAlign = rg.x < 0 ? "right" : "left";
+            ctx.fillText(rg.label, lx + (rg.x < 0 ? -3 : 3), ly + 3);
+            ctx.textAlign = "left";
+          });
+
+          // Titanium core shaft
+          ctx.globalAlpha = 0.9;
+          ctx.strokeStyle = "#e2e8f0";
+          ctx.lineWidth = 2.4;
+          const [s0x, s0y] = proj(-1.28, 0, 0);
+          const [s1x, s1y] = proj(1.22, 0, 0);
+          ctx.beginPath(); ctx.moveTo(s0x, s0y); ctx.lineTo(s1x, s1y); ctx.stroke();
+          ctx.globalAlpha = 1;
+        }
+        requestAnimationFrame(draw3D);
+      }
+      requestAnimationFrame(draw3D);
+
+      function playScene4() {
+        buildProg = 0;
+        const nar = document.getElementById("s4-narration");
+        nar.textContent = "Beat 1/3: Titanium intake fan draws cold air into the nacelle…";
+        setNotch("listening", "Explaining · Drawing 3D", true);
+        after(1900, () => { nar.textContent = "Beat 2/3: Multi-stage compressor squeezes air to 30× pressure…"; });
+        after(3800, () => {
+          nar.textContent = "Beat 3/3: Glowing combustor ignites & drives thrust out the nozzle.";
+          setNotch("done", "3D Ready · Drag to Orbit", false);
+        });
+      }
+
+      const PLAYERS = [playScene0, playScene1, playScene2, playScene3, playScene4];
+
+      function activateCase(idx, userTriggered = false) {
+        clearTimers();
+        clearTimeout(autoTimer);
+        activeIdx = (idx + META.length) % META.length;
+        const m = META[activeIdx];
+
+        if (userTriggered && !reducedMotion) {
+          flashEl.classList.add("is-on");
+          setTimeout(() => flashEl.classList.remove("is-on"), 170);
+          ticketEl.classList.remove("is-flipping");
+          void ticketEl.offsetWidth;
+          ticketEl.classList.add("is-flipping");
+        }
+
+        screenEl.dataset.theme = m.theme;
+        document.getElementById("mac-active-app").textContent = APP_NAMES[activeIdx];
+        [0, 1, 2, 3, 4].forEach((i) => {
+          const d = document.getElementById(`dock-${i}`);
+          if (d) d.classList.toggle("is-open", i === activeIdx || i === 4);
+        });
+        document.getElementById("case-key").textContent = m.key;
+        document.getElementById("case-desc").textContent = m.desc;
+        document.getElementById("case-num").textContent = `0${activeIdx + 1} / 05`;
+        document.getElementById("ticket-title").textContent = m.ticket;
+        document.getElementById("ticket-r1").textContent = m.r1;
+        document.getElementById("ticket-r2").textContent = m.r2;
+        document.getElementById("ticket-r3").textContent = m.r3;
+
+        scenes.forEach((sc, i) => sc.classList.toggle("is-active", i === activeIdx));
+
+        // Reset progress bar animation on active chip
+        chips.forEach((c, i) => {
+          c.classList.remove("is-active");
+          if (i === activeIdx) {
+            void c.offsetWidth;
+            c.classList.add("is-active");
+          }
+        });
+
+        PLAYERS[activeIdx]();
+
+        if (!reducedMotion) {
+          autoTimer = setTimeout(() => activateCase(activeIdx + 1, true), 7200);
+        }
+      }
+
+      document.getElementById("prev-case").addEventListener("click", () => activateCase(activeIdx - 1, true));
+      document.getElementById("next-case").addEventListener("click", () => activateCase(activeIdx + 1, true));
+      chips.forEach((c) => c.addEventListener("click", () => activateCase(Number(c.dataset.case), true)));
+      document.querySelectorAll("[data-jump-case]").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          activateCase(Number(btn.dataset.jumpCase), true);
+          document.getElementById("top").scrollIntoView({ behavior: "smooth" });
+        });
+      });
+
+      // Kick off Scene 0 immediately!
+      activateCase(0, false);
+
+      /* OS auto-detection: highlight the visitor's matching installer card */
+      const API_BASE = "https://hook-gateway.deployinn.com";
+      const uaPlatform = (navigator.userAgentData?.platform || navigator.platform || navigator.userAgent || "").toLowerCase();
+      const detectedOS = uaPlatform.includes("mac") ? "macos" : uaPlatform.includes("win") ? "windows" : "all";
+      if (detectedOS === "macos") document.getElementById("mac-os-pill")?.classList.add("is-match");
+      if (detectedOS === "windows") document.getElementById("win-os-pill")?.classList.add("is-match");
+
+      /* Format installer byte size cleanly (e.g. 120 MB) */
+      const fmtBytes = (n) => {
+        if (!Number.isFinite(n) || n <= 0) return null;
+        if (n >= 1024 * 1024) return `${Math.round(n / (1024 * 1024))} MB`;
+        return `${Math.max(1, Math.round(n / 1024))} KB`;
+      };
+
+      /* Hydrate live release metadata & direct download links */
+      fetch(`${API_BASE}/updates/manifest`)
+        .then((r) => (r.ok ? r.json() : null))
+        .then((data) => {
+          if (data?.macos?.available) {
+            const macUrl = `${API_BASE}/updates/download/mac`;
+            document.querySelectorAll("[data-mac-dl]").forEach((a) => { a.href = macUrl; });
+            const macVer = data.macos.latest_version || data.macos.version;
+            if (macVer) {
+              const k = document.getElementById("mac-kicker");
+              if (k) k.textContent = `Apple Silicon & Intel · Version ${macVer}`;
+            }
+            const sz = fmtBytes(data.macos.length ?? data.macos.sizeBytes);
+            if (sz) {
+              const lbl = document.getElementById("mac-size-label");
+              const val = document.getElementById("mac-size-val");
+              if (lbl) lbl.textContent = "Size";
+              if (val) val.textContent = sz;
+            }
+          }
+          if (data?.windows?.available) {
+            const winUrl = `${API_BASE}/updates/download/win`;
+            document.querySelectorAll("[data-win-dl]").forEach((a) => { a.href = winUrl; });
+            const winVer = data.windows.latest_version || data.windows.version;
+            if (winVer) {
+              const k = document.getElementById("win-kicker");
+              if (k) k.textContent = `Windows 10 & 11 (64-bit) · Version ${winVer}`;
+            }
+            const sz = fmtBytes(data.windows.length ?? data.windows.sizeBytes);
+            if (sz) {
+              const lbl = document.getElementById("win-size-label");
+              const val = document.getElementById("win-size-val");
+              if (lbl) lbl.textContent = "Size";
+              if (val) val.textContent = sz;
+            }
+          }
+        })
+        .catch(() => {});
+
+      /* Release alerts form (POST /updates/notify) */
+      let notifyPlatform = detectedOS;
+      const platBtns = [...document.querySelectorAll("[data-notify-plat]")];
+      const selectNotifyPlat = (plat) => {
+        notifyPlatform = plat;
+        platBtns.forEach((b) => {
+          const on = b.dataset.notifyPlat === plat;
+          b.classList.toggle("is-active", on);
+          b.setAttribute("aria-checked", String(on));
+        });
+      };
+      selectNotifyPlat(notifyPlatform);
+      platBtns.forEach((b) => b.addEventListener("click", () => selectNotifyPlat(b.dataset.notifyPlat)));
+
+      const notifyForm = document.getElementById("notify-form");
+      const notifyEmail = document.getElementById("notify-email");
+      const notifySubmit = document.getElementById("notify-submit");
+      const notifyStatus = document.getElementById("notify-status");
+
+      notifyForm?.addEventListener("submit", async (e) => {
+        e.preventDefault();
+        const email = notifyEmail.value.trim();
+        notifyStatus.classList.remove("is-error");
+        if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+          notifyStatus.classList.add("is-error");
+          notifyStatus.textContent = "Please enter a valid email address.";
+          notifyEmail.focus();
+          return;
+        }
+        notifySubmit.disabled = true;
+        notifySubmit.textContent = "Saving…";
+        notifyStatus.textContent = "";
+        try {
+          const res = await fetch(`${API_BASE}/updates/notify`, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ email, platform: notifyPlatform }),
+          });
+          const body = await res.json().catch(() => ({}));
+          if (!res.ok) {
+            throw new Error(body.error || "Could not save your alert right now.");
+          }
+          notifyEmail.value = "";
+          const label = notifyPlatform === "macos" ? "Mac" : notifyPlatform === "windows" ? "Windows" : "Mac & Windows";
+          notifyStatus.textContent = `You're on the list for ${label} release alerts.`;
+          showToast(`Subscribed for ${label} updates!`);
+        } catch (err) {
+          notifyStatus.classList.add("is-error");
+          notifyStatus.textContent = err instanceof Error ? err.message : "Could not save your alert right now.";
+        } finally {
+          notifySubmit.disabled = false;
+          notifySubmit.textContent = "Notify me";
+        }
+      });
+
+      /* Download Toast */
+      const toast = document.getElementById("toast");
+      const toastMsg = document.getElementById("toast-msg");
+      let tmr = null;
+      const showToast = (msg) => {
+        toastMsg.textContent = msg;
+        toast.classList.add("is-visible");
+        clearTimeout(tmr);
+        tmr = setTimeout(() => toast.classList.remove("is-visible"), 2600);
+      };
+      document.querySelectorAll("a[download]").forEach((a) => a.addEventListener("click", () => {
+        showToast(`Starting download: ${a.getAttribute("download")}`);
+      }));
+    })();
+  </script>
+</body>
+</html>
