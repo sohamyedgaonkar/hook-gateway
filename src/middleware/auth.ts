@@ -22,6 +22,8 @@ export async function authMiddleware(c: Context<GatewayEnv>, next: Next) {
     c.req.path === "/openapi.json" ||
     c.req.path === "/auth" ||
     c.req.path.startsWith("/auth/") ||
+    c.req.path === "/admin" ||
+    c.req.path.startsWith("/admin/") ||
     c.req.path === "/connectors/callback"
   ) {
     return await next();
