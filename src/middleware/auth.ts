@@ -16,6 +16,7 @@ export async function authMiddleware(c: Context<GatewayEnv>, next: Next) {
     c.req.path === "/" ||
     c.req.path === "/privacy" ||
     c.req.path === "/terms" ||
+    c.req.path === "/googleb859412994160a56.html" ||
     c.req.path === "/health" ||
     c.req.path === "/app/config" ||
     c.req.path.startsWith("/updates/") ||
