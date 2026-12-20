@@ -110,7 +110,7 @@ export const config = {
       baseUrl: process.env.GEMINI_BASE_URL || (process.env.VERTEX_PROJECT && !process.env.GEMINI_API_KEY
         ? `https://${(process.env.VERTEX_REGION || "us-central1") === "global" ? "aiplatform.googleapis.com" : `${process.env.VERTEX_REGION || "us-central1"}-aiplatform.googleapis.com`}/v1/projects/${process.env.VERTEX_PROJECT}/locations/${process.env.VERTEX_REGION || "us-central1"}/endpoints/openapi`
         : "https://generativelanguage.googleapis.com/v1beta/openai"),
-      defaultModel: process.env.GEMINI_DEFAULT_MODEL || (process.env.VERTEX_PROJECT && !process.env.GEMINI_API_KEY ? "google/gemini-3.5-flash-lite" : "gemini-3.5-flash-lite"),
+      defaultModel: process.env.GEMINI_DEFAULT_MODEL || (process.env.VERTEX_PROJECT && !process.env.GEMINI_API_KEY ? "google/gemini-helium" : "gemini-helium"),
     },
     openrouter: {
       apiKey: process.env.OPENROUTER_API_KEY || "",
