@@ -13,6 +13,9 @@ const unauthorized = (c: Context, error: string, code: string) => c.json({ error
 
 export async function authMiddleware(c: Context<GatewayEnv>, next: Next) {
   if (
+    c.req.path === "/" ||
+    c.req.path === "/privacy" ||
+    c.req.path === "/terms" ||
     c.req.path === "/health" ||
     c.req.path === "/app/config" ||
     c.req.path.startsWith("/updates/") ||
