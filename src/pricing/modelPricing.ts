@@ -44,6 +44,9 @@ export const MODEL_PRICING_TABLE: Record<string, ModelPricing> = {
   "deepseek-v4.1-flash": { inputPerMillionUsd: 0.15, outputPerMillionUsd: 0.6 },
 
   // Google Gemini (list prices as of writing; verify before billing real users)
+  "gemini-helium": { inputPerMillionUsd: 1.5, outputPerMillionUsd: 7.5, cacheReadPerMillionUsd: 0.075 },
+  "gemini-4-neon": { inputPerMillionUsd: 3.0, outputPerMillionUsd: 15.0, cacheReadPerMillionUsd: 0.15 },
+  "gemini-4-carbon": { inputPerMillionUsd: 4.0, outputPerMillionUsd: 20.0, cacheReadPerMillionUsd: 0.2 },
   "gemini-3.5-flash-lite": { inputPerMillionUsd: 0.1, outputPerMillionUsd: 0.4 },
   "gemini-3.5-flash": { inputPerMillionUsd: 0.3, outputPerMillionUsd: 2.5 },
   "gemini-2.5-flash": { inputPerMillionUsd: 0.3, outputPerMillionUsd: 2.5 },
