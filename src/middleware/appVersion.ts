@@ -3,7 +3,7 @@ import { appConfigStore, compareVersions } from "../policy/appConfig.js";
 import type { GatewayEnv } from "../types.js";
 
 /** Reachable by an outdated app so it can learn it must update, and so health checks keep working. */
-const EXEMPT = new Set(["/health", "/app/config", "/auth/logout", "/swagger", "/swagger/", "/docs", "/openapi.json"]);
+const EXEMPT = new Set(["/", "/privacy", "/terms", "/health", "/app/config", "/auth/logout", "/swagger", "/swagger/", "/docs", "/openapi.json"]);
 
 function isExempt(path: string): boolean {
   return EXEMPT.has(path) || path.startsWith("/updates/");
