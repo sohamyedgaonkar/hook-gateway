@@ -6,6 +6,7 @@
   <title>Hook — Your Notch Just Got a Brain</title>
   <meta name="description" content="Hook is an ambient AI companion that lives in your notch. Talk to it, show it your screen, hand it a job. Download Hook for Mac (.dmg) or Windows (.exe)." />
   <meta name="theme-color" content="#0b2f20" />
+  <meta name="hook-api-base" content="" />
   <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none'%3E%3Crect width='24' height='24' rx='6' fill='%230b2f20'/%3E%3Cpath d='M7.5 6.4V14.2C7.5 16.85 9.65 19 12.3 19C14.95 19 17.1 16.85 17.1 14.2V11.8' stroke='%23ffffff' stroke-width='2.3' stroke-linecap='round'/%3E%3Ccircle cx='17.1' cy='7.3' r='2.2' fill='%239fd8bf'/%3E%3C/svg%3E" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
@@ -3675,7 +3676,8 @@
       activateCase(0, false);
 
       /* OS auto-detection: highlight the visitor's matching installer card */
-      const API_BASE = "https://hook-gateway.deployinn.com";
+      const metaApiBase = document.querySelector('meta[name="hook-api-base"]')?.getAttribute("content")?.trim() || "";
+      const API_BASE = (window.HOOK_API_BASE || metaApiBase || (location.protocol.startsWith("http") ? location.origin : "")).replace(/\/+$/, "");
       const uaPlatform = (navigator.userAgentData?.platform || navigator.platform || navigator.userAgent || "").toLowerCase();
       const detectedOS = uaPlatform.includes("mac") ? "macos" : uaPlatform.includes("win") ? "windows" : "all";
       if (detectedOS === "macos") document.getElementById("mac-os-pill")?.classList.add("is-match");
