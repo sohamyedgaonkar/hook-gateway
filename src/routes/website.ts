@@ -26,6 +26,19 @@ function loadPage(fileName: string): string | null {
   return null;
 }
 
+function escapeAttr(value: string): string {
+  return value.replaceAll("&", "&amp;").replaceAll('"', "&quot;").replaceAll("<", "&lt;").replaceAll(">", "&gt;");
+}
+
+function injectApiBase(html: string): string {
+  const apiBase = (process.env.HOOK_PUBLIC_URL ?? "").trim().replace(/\/+$/, "");
+  if (!apiBase) return html;
+  return html.replace(
+    '<meta name="hook-api-base" content="" />',
+    `<meta name="hook-api-base" content="${escapeAttr(apiBase)}" />`,
+  );
+}
+
 export const websiteRouter = new Hono<GatewayEnv>();
 
 for (const [route, file] of [
@@ -37,6 +50,6 @@ for (const [route, file] of [
   websiteRouter.get(route, (c) => {
     const html = loadPage(file);
     if (!html) return c.text("Not found", 404);
-    return c.html(html);
+    return c.html(file === "index.html" ? injectApiBase(html) : html);
   });
 }
